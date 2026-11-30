@@ -110,15 +110,23 @@ export const setupCompanyDatabaseApi = (data) => api.post('/organization/compani
 
 export const createBranchApi = (data) => api.post('/organization/branches', data);
 export const getBranchesApi = () => api.get('/organization/branches');
+export const updateBranchApi = (id, data) => api.put(`/organization/branches/${id}`, data);
+export const deleteBranchApi = (id) => api.delete(`/organization/branches/${id}`);
 
 export const createDesignationApi = (data) => api.post('/organization/designations', data);
 export const getDesignationsApi = () => api.get('/organization/designations');
+export const updateDesignationApi = (id, data) => api.put(`/organization/designations/${id}`, data);
+export const deleteDesignationApi = (id) => api.delete(`/organization/designations/${id}`);
 
 export const createShiftApi = (data) => api.post('/organization/shifts', data);
 export const getShiftsApi = () => api.get('/organization/shifts');
+export const updateShiftApi = (id, data) => api.put(`/organization/shifts/${id}`, data);
+export const deleteShiftApi = (id) => api.delete(`/organization/shifts/${id}`);
 
 export const createDepartmentApi = (data) => api.post('/organization/departments', data);
 export const getDepartmentsApi = () => api.get('/organization/departments');
+export const updateDepartmentApi = (id, data) => api.put(`/organization/departments/${id}`, data);
+export const deleteDepartmentApi = (id) => api.delete(`/organization/departments/${id}`);
 export const getEmploymentTypesApi = () => api.get('/organization/employment-types');
 export const getWorkLocationsApi = () => api.get('/organization/work-locations');
 export const getOrgMetadataApi = () => api.get('/organization/metadata');
@@ -369,7 +377,8 @@ export const updateTDSSettingsApi = (data) => api.post('/statutory-compliance/se
 export const getRolePermissionsApi = (role) => api.get(`/role-permissions/${role}`);
 export const getAllRolePermissionsApi = () => api.get('/role-permissions');
 export const updateRolePermissionsApi = (data) => api.post('/role-permissions', data);
-export const deleteRoleApi = (role) => api.delete(`/role-permissions/${role}`);
+export const renameRoleApi = (oldRole, newRole) => api.put(`/role-permissions/${encodeURIComponent(oldRole)}`, { role: newRole });
+export const deleteRoleApi = (role) => api.delete(`/role-permissions/${encodeURIComponent(role)}`);
 
 // Notification APIs
 export const getMyNotificationsApi = () => api.get('/notifications/my');

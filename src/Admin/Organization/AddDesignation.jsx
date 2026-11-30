@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Briefcase, AlignLeft, Plus, Loader2, Building2, Layout } from 'lucide-react';
-import { createDesignationApi, getCompaniesApi, getDepartmentsApi, getDesignationsApi } from '../../Action/api';
+import { createDesignationApi, getDepartmentsApi, getDesignationsApi, updateDesignationApi, deleteDesignationApi } from '../../Action/api';
 import toast from 'react-hot-toast';
 import { FormInput, FormSelect, FormTextarea } from '../../Common/Form';
 import FormSkeleton from '../../Common/CommonSkeletonLoader/FormSkeleton';
 import DataTable from '../../Common/DataTable';
+import ConfirmationModal from '../../Common/ConfirmationModal';
+import OrgEditModal, { AssignedUsersBadge } from './OrgEditModal';
+import { getMappedDeleteTooltip } from './orgUtils';
 
 export default function AddDesignation({ onSuccess }) {
     const [loading, setLoading] = useState(false);
@@ -21,6 +24,19 @@ export default function AddDesignation({ onSuccess }) {
         department_id: '',
         name: '',
         description: ''
+    });
+
+    const [editModal, setEditModal] = useState({
+        isOpen: false,
+        id: null,
+        loading: false,
+        data: { department_id: '', name: '', description: '' }
+    });
+
+    const [deleteModal, setDeleteModal] = useState({
+        isOpen: false,
+        item: null,
+        loading: false
     });
 
     useEffect(() => {
@@ -87,6 +103,62 @@ export default function AddDesignation({ onSuccess }) {
         }
     };
 
+    const handleEditClick = (row) => {
+        setEditModal({
+            isOpen: true,
+            id: row.id,
+            loading: false,
+            data: {
+                department_id: row.department_id || '',
+                name: row.name || '',
+                description: row.description || ''
+            }
+        });
+    };
+
+    const handleEditSubmit = async (e) => {
+        e.preventDefault();
+        if (!editModal.data.department_id) {
+            toast.error('Please select a department');
+            return;
+        }
+        setEditModal(prev => ({ ...prev, loading: true }));
+        try {
+            await updateDesignationApi(editModal.id, editModal.data);
+            toast.success('Designation updated successfully!');
+            setEditModal({ isOpen: false, id: null, loading: false, data: { department_id: '', name: '', description: '' } });
+            fetchDesignations();
+            if (onSuccess) onSuccess();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to update designation');
+            setEditModal(prev => ({ ...prev, loading: false }));
+        }
+    };
+
+    const handleDeleteClick = (row) => {
+        const count = Number(row?.user_count || 0);
+        if (count > 0) {
+            toast.error(`Cannot delete designation "${row.name}" because it is mapped to ${count} ${count === 1 ? 'user' : 'users'}. Please reassign the users or edit this designation instead.`);
+            return;
+        }
+        setDeleteModal({ isOpen: true, item: row, loading: false });
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteModal.item) return;
+        setDeleteModal(prev => ({ ...prev, loading: true }));
+        try {
+            await deleteDesignationApi(deleteModal.item.id);
+            toast.success('Designation deleted successfully');
+            setDeleteModal({ isOpen: false, item: null, loading: false });
+            fetchDesignations();
+            if (onSuccess) onSuccess();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to delete designation');
+            setDeleteModal(prev => ({ ...prev, loading: false }));
+        }
+    };
+
     const columns = [
         { header: 'Designation Name', key: 'name' },
         {
@@ -95,6 +167,11 @@ export default function AddDesignation({ onSuccess }) {
             render: (val, row) => <span>{row.department_name || departments.find(d => d.id === row.department_id)?.name || 'N/A'}</span>
         },
         { header: 'Description', key: 'description' },
+        {
+            header: 'Assigned Users',
+            key: 'user_count',
+            render: (val) => <AssignedUsersBadge count={Number(val || 0)} />
+        },
     ];
 
     if (dataLoading) {
@@ -188,6 +265,9 @@ export default function AddDesignation({ onSuccess }) {
                         columns={columns}
                         data={designations.slice((page - 1) * pageSize, page * pageSize)}
                         isLoading={listLoading}
+                        onEdit={handleEditClick}
+                        onDelete={handleDeleteClick}
+                        getDeleteDisabled={getMappedDeleteTooltip}
                         pagination={{
                             current: page,
                             pageSize: pageSize,
@@ -201,6 +281,58 @@ export default function AddDesignation({ onSuccess }) {
                     />
                 </div>
             </div>
+
+            <OrgEditModal
+                isOpen={editModal.isOpen}
+                onClose={() => setEditModal(prev => ({ ...prev, isOpen: false }))}
+                onSubmit={handleEditSubmit}
+                title="Edit Designation"
+                subtitle="Changes will update this designation across all linked records in the database."
+                loading={editModal.loading}
+            >
+                <FormSelect
+                    label="Select Department"
+                    name="department_id"
+                    required
+                    value={editModal.data.department_id}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, department_id: e.target.value } }))}
+                    options={departments.map(dep => ({
+                        value: dep.id,
+                        label: `${dep.name} ${dep.company_name ? `(${dep.company_name})` : ''}`
+                    }))}
+                    placeholder="Select a department"
+                    icon={Layout}
+                />
+                <FormInput
+                    label="Designation Name"
+                    name="name"
+                    required
+                    value={editModal.data.name}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, name: e.target.value } }))}
+                    placeholder="e.g. Senior Software Engineer"
+                    icon={Briefcase}
+                />
+                <FormTextarea
+                    label="Description"
+                    name="description"
+                    rows="4"
+                    value={editModal.data.description}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, description: e.target.value } }))}
+                    placeholder="Briefly describe the responsibilities of this role..."
+                    icon={AlignLeft}
+                />
+            </OrgEditModal>
+
+            <ConfirmationModal
+                isOpen={deleteModal.isOpen}
+                onClose={() => setDeleteModal({ isOpen: false, item: null, loading: false })}
+                onConfirm={confirmDelete}
+                title="Delete Designation"
+                message={`Are you sure you want to delete designation "${deleteModal.item?.name}"? This action cannot be undone.`}
+                confirmText="Delete Designation"
+                type="danger"
+                loading={deleteModal.loading}
+            />
         </div>
     );
 }

@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, Plus, Loader2 } from 'lucide-react';
-import { createShiftApi, getShiftsApi } from '../../Action/api';
+import { createShiftApi, getShiftsApi, updateShiftApi, deleteShiftApi } from '../../Action/api';
 import toast from 'react-hot-toast';
 import { FormInput, FormTime } from '../../Common/Form';
 import DataTable from '../../Common/DataTable';
+import ConfirmationModal from '../../Common/ConfirmationModal';
+import OrgEditModal, { AssignedUsersBadge } from './OrgEditModal';
+import { getMappedDeleteTooltip } from './orgUtils';
 
 export default function AddShift({ onSuccess }) {
     const [loading, setLoading] = useState(false);
@@ -15,6 +18,19 @@ export default function AddShift({ onSuccess }) {
         name: '',
         start_time: '',
         end_time: ''
+    });
+
+    const [editModal, setEditModal] = useState({
+        isOpen: false,
+        id: null,
+        loading: false,
+        data: { name: '', start_time: '', end_time: '' }
+    });
+
+    const [deleteModal, setDeleteModal] = useState({
+        isOpen: false,
+        item: null,
+        loading: false
     });
 
     const calculateDuration = (start, end) => {
@@ -71,6 +87,60 @@ export default function AddShift({ onSuccess }) {
         }
     };
 
+    const handleEditClick = (row) => {
+        setEditModal({
+            isOpen: true,
+            id: row.id,
+            loading: false,
+            data: {
+                name: row.name || '',
+                start_time: row.start_time ? row.start_time.slice(0, 5) : '',
+                end_time: row.end_time ? row.end_time.slice(0, 5) : ''
+            }
+        });
+    };
+
+    const handleEditSubmit = async (e) => {
+        e.preventDefault();
+        setEditModal(prev => ({ ...prev, loading: true }));
+        try {
+            await updateShiftApi(editModal.id, editModal.data);
+            toast.success('Shift updated successfully!');
+            setEditModal({ isOpen: false, id: null, loading: false, data: { name: '', start_time: '', end_time: '' } });
+            fetchShifts();
+            if (onSuccess) onSuccess();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to update shift');
+            setEditModal(prev => ({ ...prev, loading: false }));
+        }
+    };
+
+    const handleDeleteClick = (row) => {
+        const count = Number(row?.user_count || 0);
+        if (count > 0) {
+            toast.error(`Cannot delete shift "${row.name}" because it is mapped to ${count} ${count === 1 ? 'user' : 'users'}. Please reassign the users or edit this shift instead.`);
+            return;
+        }
+        setDeleteModal({ isOpen: true, item: row, loading: false });
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteModal.item) return;
+        setDeleteModal(prev => ({ ...prev, loading: true }));
+        try {
+            await deleteShiftApi(deleteModal.item.id);
+            toast.success('Shift deleted successfully');
+            setDeleteModal({ isOpen: false, item: null, loading: false });
+            fetchShifts();
+            if (onSuccess) onSuccess();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to delete shift');
+            setDeleteModal(prev => ({ ...prev, loading: false }));
+        }
+    };
+
+    const editDuration = calculateDuration(editModal.data.start_time, editModal.data.end_time);
+
     const columns = [
         { header: 'Shift Name', key: 'name' },
         { header: 'Start Time', key: 'start_time' },
@@ -79,6 +149,11 @@ export default function AddShift({ onSuccess }) {
             header: 'Duration',
             key: 'duration',
             render: (val, row) => <span>{calculateDuration(row.start_time, row.end_time)}</span>
+        },
+        {
+            header: 'Assigned Users',
+            key: 'user_count',
+            render: (val) => <AssignedUsersBadge count={Number(val || 0)} />
         },
     ];
 
@@ -156,6 +231,9 @@ export default function AddShift({ onSuccess }) {
                         columns={columns}
                         data={shifts.slice((page - 1) * pageSize, page * pageSize)}
                         isLoading={listLoading}
+                        onEdit={handleEditClick}
+                        onDelete={handleDeleteClick}
+                        getDeleteDisabled={getMappedDeleteTooltip}
                         pagination={{
                             current: page,
                             pageSize: pageSize,
@@ -169,6 +247,58 @@ export default function AddShift({ onSuccess }) {
                     />
                 </div>
             </div>
+
+            <OrgEditModal
+                isOpen={editModal.isOpen}
+                onClose={() => setEditModal(prev => ({ ...prev, isOpen: false }))}
+                onSubmit={handleEditSubmit}
+                title="Edit Shift"
+                subtitle="Changes will update this shift across all linked records in the database."
+                loading={editModal.loading}
+            >
+                <FormInput
+                    label="Shift Name"
+                    name="name"
+                    required
+                    value={editModal.data.name}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, name: e.target.value } }))}
+                    placeholder="e.g. Morning Shift"
+                    icon={Clock}
+                />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormTime
+                        label="Start Time"
+                        name="start_time"
+                        required
+                        value={editModal.data.start_time}
+                        onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, start_time: e.target.value } }))}
+                    />
+                    <FormTime
+                        label="End Time"
+                        name="end_time"
+                        required
+                        value={editModal.data.end_time}
+                        onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, end_time: e.target.value } }))}
+                    />
+                </div>
+                {editDuration && (
+                    <div className="flex items-center gap-2 p-3 bg-primary/5 border border-primary/10 rounded-xl">
+                        <Clock size={16} className="text-primary" />
+                        <span className="text-sm font-bold text-primary">Shift Duration: {editDuration}</span>
+                    </div>
+                )}
+            </OrgEditModal>
+
+            <ConfirmationModal
+                isOpen={deleteModal.isOpen}
+                onClose={() => setDeleteModal({ isOpen: false, item: null, loading: false })}
+                onConfirm={confirmDelete}
+                title="Delete Shift"
+                message={`Are you sure you want to delete shift "${deleteModal.item?.name}"? This action cannot be undone.`}
+                confirmText="Delete Shift"
+                type="danger"
+                loading={deleteModal.loading}
+            />
         </div>
     );
 }

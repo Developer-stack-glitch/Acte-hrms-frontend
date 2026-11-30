@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
-import { Shield, Plus, Loader2, Trash2, ShieldCheck } from 'lucide-react';
-import { getAllRolePermissionsApi, updateRolePermissionsApi, deleteRoleApi } from '../../Action/api';
+import { Shield, Plus, Loader2, Trash2, ShieldCheck, Edit2 } from 'lucide-react';
+import { getAllRolePermissionsApi, updateRolePermissionsApi, renameRoleApi, deleteRoleApi } from '../../Action/api';
 import toast from 'react-hot-toast';
 import { FormInput } from '../../Common/Form';
 import FormSkeleton from '../../Common/CommonSkeletonLoader/FormSkeleton';
 import DataTable from '../../Common/DataTable';
 import { Link } from 'react-router-dom';
 import ConfirmationModal from '../../Common/ConfirmationModal';
+import OrgEditModal from './OrgEditModal';
 
 export default function AddRoles() {
     const [loading, setLoading] = useState(false);
@@ -18,6 +19,13 @@ export default function AddRoles() {
     const [roleName, setRoleName] = useState('');
 
     // Modal state
+    const [editModal, setEditModal] = useState({
+        isOpen: false,
+        oldRole: null,
+        newRole: '',
+        loading: false
+    });
+
     const [deleteModal, setDeleteModal] = useState({
         isOpen: false,
         role: null,
@@ -69,6 +77,34 @@ export default function AddRoles() {
             toast.error(error.response?.data?.message || 'Failed to add role');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleEditClick = (role) => {
+        setEditModal({
+            isOpen: true,
+            oldRole: role,
+            newRole: role,
+            loading: false
+        });
+    };
+
+    const handleEditSubmit = async (e) => {
+        e.preventDefault();
+        const normalized = editModal.newRole.trim().toLowerCase();
+        if (!normalized) {
+            toast.error('Please enter a role name');
+            return;
+        }
+        setEditModal(prev => ({ ...prev, loading: true }));
+        try {
+            await renameRoleApi(editModal.oldRole, normalized);
+            toast.success('Role updated successfully across the database!');
+            setEditModal({ isOpen: false, oldRole: null, newRole: '', loading: false });
+            fetchRoles();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to update role');
+            setEditModal(prev => ({ ...prev, loading: false }));
         }
     };
 
@@ -178,6 +214,15 @@ export default function AddRoles() {
                         >
                             <ShieldCheck size={16} />
                         </Link>
+                        {!isSystemRole && (
+                            <button
+                                onClick={() => handleEditClick(val)}
+                                className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                title="Edit Role"
+                            >
+                                <Edit2 size={16} />
+                            </button>
+                        )}
                         {canDelete && (
                             <button
                                 onClick={handleActionClick}
@@ -271,6 +316,25 @@ export default function AddRoles() {
                     />
                 </div>
             </div>
+
+            <OrgEditModal
+                isOpen={editModal.isOpen}
+                onClose={() => setEditModal(prev => ({ ...prev, isOpen: false }))}
+                onSubmit={handleEditSubmit}
+                title="Edit Role"
+                subtitle="Renaming this role will update all users currently assigned to it."
+                loading={editModal.loading}
+            >
+                <FormInput
+                    label="Role Name"
+                    name="newRole"
+                    required
+                    value={editModal.newRole}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, newRole: e.target.value }))}
+                    placeholder="e.g. Manager, HR Executive"
+                    icon={Shield}
+                />
+            </OrgEditModal>
 
             <ConfirmationModal
                 isOpen={deleteModal.isOpen}

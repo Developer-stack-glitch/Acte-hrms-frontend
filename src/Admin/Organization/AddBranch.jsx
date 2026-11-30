@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { GitBranch, MapPin, Phone, Hash, Plus, Loader2 } from 'lucide-react';
-import { createBranchApi, getBranchesApi } from '../../Action/api';
+import { createBranchApi, getBranchesApi, updateBranchApi, deleteBranchApi } from '../../Action/api';
 import toast from 'react-hot-toast';
 import { FormInput, FormTextarea } from '../../Common/Form';
 import DataTable from '../../Common/DataTable';
+import ConfirmationModal from '../../Common/ConfirmationModal';
+import OrgEditModal, { AssignedUsersBadge } from './OrgEditModal';
+import { getMappedDeleteTooltip } from './orgUtils';
 
 export default function AddBranch({ onSuccess }) {
     const [loading, setLoading] = useState(false);
@@ -16,6 +19,19 @@ export default function AddBranch({ onSuccess }) {
         branch_code: '',
         address: '',
         phone: ''
+    });
+
+    const [editModal, setEditModal] = useState({
+        isOpen: false,
+        id: null,
+        loading: false,
+        data: { name: '', branch_code: '', address: '', phone: '' }
+    });
+
+    const [deleteModal, setDeleteModal] = useState({
+        isOpen: false,
+        item: null,
+        loading: false
     });
 
     const fetchBranches = async () => {
@@ -60,11 +76,69 @@ export default function AddBranch({ onSuccess }) {
         }
     };
 
+    const handleEditClick = (row) => {
+        setEditModal({
+            isOpen: true,
+            id: row.id,
+            loading: false,
+            data: {
+                name: row.name || '',
+                branch_code: row.branch_code || '',
+                address: row.address || '',
+                phone: row.phone || ''
+            }
+        });
+    };
+
+    const handleEditSubmit = async (e) => {
+        e.preventDefault();
+        setEditModal(prev => ({ ...prev, loading: true }));
+        try {
+            await updateBranchApi(editModal.id, editModal.data);
+            toast.success('Branch updated successfully!');
+            setEditModal({ isOpen: false, id: null, loading: false, data: { name: '', branch_code: '', address: '', phone: '' } });
+            fetchBranches();
+            if (onSuccess) onSuccess();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to update branch');
+            setEditModal(prev => ({ ...prev, loading: false }));
+        }
+    };
+
+    const handleDeleteClick = (row) => {
+        const count = Number(row?.user_count || 0);
+        if (count > 0) {
+            toast.error(`Cannot delete branch "${row.name}" because it is mapped to ${count} ${count === 1 ? 'user' : 'users'}. Please reassign the users or edit this branch instead.`);
+            return;
+        }
+        setDeleteModal({ isOpen: true, item: row, loading: false });
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteModal.item) return;
+        setDeleteModal(prev => ({ ...prev, loading: true }));
+        try {
+            await deleteBranchApi(deleteModal.item.id);
+            toast.success('Branch deleted successfully');
+            setDeleteModal({ isOpen: false, item: null, loading: false });
+            fetchBranches();
+            if (onSuccess) onSuccess();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to delete branch');
+            setDeleteModal(prev => ({ ...prev, loading: false }));
+        }
+    };
+
     const columns = [
         { header: 'Branch Name', key: 'name' },
         { header: 'Branch Code', key: 'branch_code' },
         { header: 'Phone', key: 'phone' },
         { header: 'Address', key: 'address' },
+        {
+            header: 'Assigned Users',
+            key: 'user_count',
+            render: (val) => <AssignedUsersBadge count={Number(val || 0)} />
+        },
     ];
 
     return (
@@ -145,6 +219,9 @@ export default function AddBranch({ onSuccess }) {
                         columns={columns}
                         data={branches.slice((page - 1) * pageSize, page * pageSize)}
                         isLoading={listLoading}
+                        onEdit={handleEditClick}
+                        onDelete={handleDeleteClick}
+                        getDeleteDisabled={getMappedDeleteTooltip}
                         pagination={{
                             current: page,
                             pageSize: pageSize,
@@ -158,6 +235,61 @@ export default function AddBranch({ onSuccess }) {
                     />
                 </div>
             </div>
+
+            <OrgEditModal
+                isOpen={editModal.isOpen}
+                onClose={() => setEditModal(prev => ({ ...prev, isOpen: false }))}
+                onSubmit={handleEditSubmit}
+                title="Edit Branch"
+                subtitle="Changes will update this branch across all linked records in the database."
+                loading={editModal.loading}
+            >
+                <FormInput
+                    label="Branch Name"
+                    name="name"
+                    required
+                    value={editModal.data.name}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, name: e.target.value } }))}
+                    placeholder="e.g. North Region Office"
+                    icon={GitBranch}
+                />
+                <FormInput
+                    label="Branch Code"
+                    name="branch_code"
+                    value={editModal.data.branch_code}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, branch_code: e.target.value } }))}
+                    placeholder="e.g. BR-001"
+                    icon={Hash}
+                />
+                <FormInput
+                    label="Branch Phone Number"
+                    name="phone"
+                    value={editModal.data.phone}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, phone: e.target.value } }))}
+                    placeholder="+1 (555) 000-0000"
+                    icon={Phone}
+                />
+                <FormTextarea
+                    label="Branch Address"
+                    name="address"
+                    rows="3"
+                    value={editModal.data.address}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, data: { ...prev.data, address: e.target.value } }))}
+                    placeholder="Enter full branch address..."
+                    icon={MapPin}
+                />
+            </OrgEditModal>
+
+            <ConfirmationModal
+                isOpen={deleteModal.isOpen}
+                onClose={() => setDeleteModal({ isOpen: false, item: null, loading: false })}
+                onConfirm={confirmDelete}
+                title="Delete Branch"
+                message={`Are you sure you want to delete branch "${deleteModal.item?.name}"? This action cannot be undone.`}
+                confirmText="Delete Branch"
+                type="danger"
+                loading={deleteModal.loading}
+            />
         </div>
     );
 }

@@ -21,6 +21,7 @@ export default function DataTable({
     onView,
     onEdit,
     onDelete,
+    getDeleteDisabled,
     extraActions,
     isLoading,
     pagination,
@@ -110,16 +111,22 @@ export default function DataTable({
                                                         </button>
                                                     </Tooltip>
                                                 )}
-                                                {onDelete && (
-                                                    <Tooltip text="Delete">
-                                                        <button
-                                                            onClick={() => onDelete(row)}
-                                                            className="h-8 w-8 hover:bg-rose-50 rounded-lg text-rose-500 flex items-center justify-center transition-colors"
-                                                        >
-                                                            <Trash2 size={16} />
-                                                        </button>
-                                                    </Tooltip>
-                                                )}
+                                                {onDelete && (() => {
+                                                    const disabledReason = getDeleteDisabled ? getDeleteDisabled(row) : false;
+                                                    return (
+                                                        <Tooltip text={typeof disabledReason === 'string' ? disabledReason : "Delete"}>
+                                                            <button
+                                                                onClick={() => onDelete(row)}
+                                                                className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors ${disabledReason
+                                                                    ? 'text-gray-400 cursor-not-allowed hover:bg-gray-100'
+                                                                    : 'hover:bg-rose-50 text-rose-500'
+                                                                    }`}
+                                                            >
+                                                                <Trash2 size={16} />
+                                                            </button>
+                                                        </Tooltip>
+                                                    );
+                                                })()}
                                             </div>
                                         </td>
                                     )}
