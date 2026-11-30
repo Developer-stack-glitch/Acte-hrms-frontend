@@ -133,7 +133,7 @@ export default function AddBranch({ onSuccess }) {
         { header: 'Branch Name', key: 'name' },
         { header: 'Branch Code', key: 'branch_code' },
         { header: 'Phone', key: 'phone' },
-        { header: 'Address', key: 'address' },
+        { header: 'Address', key: 'address', className: 'whitespace-normal max-w-[260px]' },
         {
             header: 'Assigned Users',
             key: 'user_count',

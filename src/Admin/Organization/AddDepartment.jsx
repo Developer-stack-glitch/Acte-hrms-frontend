@@ -125,7 +125,7 @@ export default function AddDepartment({ onSuccess }) {
 
     const columns = [
         { header: 'Department Name', key: 'name' },
-        { header: 'Description', key: 'description' },
+        { header: 'Description', key: 'description', className: 'whitespace-normal max-w-[260px]' },
         {
             header: 'Assigned Users',
             key: 'user_count',

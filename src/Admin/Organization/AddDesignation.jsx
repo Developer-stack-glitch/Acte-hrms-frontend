@@ -160,13 +160,14 @@ export default function AddDesignation({ onSuccess }) {
     };
 
     const columns = [
-        { header: 'Designation Name', key: 'name' },
+        { header: 'Designation Name', key: 'name', className: 'whitespace-normal max-w-[240px]' },
         {
             header: 'Department',
             key: 'department_name',
+            className: 'whitespace-normal max-w-[220px]',
             render: (val, row) => <span>{row.department_name || departments.find(d => d.id === row.department_id)?.name || 'N/A'}</span>
         },
-        { header: 'Description', key: 'description' },
+        { header: 'Description', key: 'description', className: 'whitespace-normal max-w-[240px]' },
         {
             header: 'Assigned Users',
             key: 'user_count',
