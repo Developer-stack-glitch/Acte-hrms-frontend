@@ -145,7 +145,7 @@ export default function Dashboard() {
     const [empReimbursements, setEmpReimbursements] = useState([]);
     const [regCounts, setRegCounts] = useState({ Requested: 0, Pending: 0, Approved: 0, Rejected: 0 });
     const navigate = useNavigate();
-    const { refreshKey: contextRefreshKey } = useNotifications();
+    const { attendanceRefreshKey } = useNotifications();
 
     // Filter & Date Range States
     const [fromDate, setFromDate] = useState(format(new Date(), 'yyyy-MM-dd'));
@@ -179,7 +179,7 @@ export default function Dashboard() {
 
     useEffect(() => {
         fetchDashboardData();
-    }, [fromDate, toDate, filters, contextRefreshKey]);
+    }, [fromDate, toDate, filters, attendanceRefreshKey]);
 
     const fetchDashboardData = async () => {
         try {
@@ -248,8 +248,9 @@ export default function Dashboard() {
         const isSingleDay = fromDate === toDate;
 
         // Aggregate stats across the range
-        const presentCount = attendanceData.filter(a => ['Present', 'Incomplete', 'Permission'].includes(a.status)).length;
-        const onLeaveCount = attendanceData.filter(a => a.status === 'On Leave').length;
+        const presentCount = attendanceData.filter(a => ['Present', 'Incomplete'].includes(a.status)).length;
+        const permissionCount = attendanceData.filter(a => a.status === 'Permission').length;
+        const onLeaveCount = attendanceData.filter(a => ['On Leave', 'Permission'].includes(a.status)).length;
         const lateCount = attendanceData.filter(a => a.late_punch_in && !/^00:00(:00)?$/.test(a.late_punch_in) && a.late_punch_in !== 'undefined').length;
         const earlyCount = attendanceData.filter(a => a.early_punch_out && !/^00:00(:00)?$/.test(a.early_punch_out) && a.early_punch_out !== 'undefined').length;
         const onTimeCount = Math.max(0, presentCount - lateCount);
@@ -265,8 +266,8 @@ export default function Dashboard() {
 
             if (!isHoliday) {
                 const dayAttendance = attendanceData.filter(a => format(parseISO(a.date), 'yyyy-MM-dd') === dayStr);
-                const dayPresent = dayAttendance.filter(a => ['Present', 'Incomplete', 'Permission'].includes(a.status)).length;
-                const dayOnLeave = dayAttendance.filter(a => a.status === 'On Leave').length;
+                const dayPresent = dayAttendance.filter(a => ['Present', 'Incomplete'].includes(a.status)).length;
+                const dayOnLeave = dayAttendance.filter(a => ['On Leave', 'Permission'].includes(a.status)).length;
                 totalAbsent += Math.max(0, employees.length - dayPresent - dayOnLeave);
             }
         });
@@ -280,6 +281,7 @@ export default function Dashboard() {
             present: { count: presentCount, percent: getPercent(presentCount) },
             absent: { count: totalAbsent, percent: getPercent(totalAbsent) },
             onLeave: { count: onLeaveCount, percent: getPercent(onLeaveCount) },
+            permission: { count: permissionCount, percent: getPercent(permissionCount) },
             onTime: { count: onTimeCount, percent: getPercent(onTimeCount) },
             late: { count: lateCount, percent: getPercent(lateCount) },
             early: { count: earlyCount, percent: getPercent(earlyCount) },
@@ -318,7 +320,7 @@ export default function Dashboard() {
     const presentUsers = useMemo(() => {
         return employees.flatMap(emp =>
             attendanceData
-                .filter(a => a.user_id === emp.id && ['Present', 'Incomplete', 'Permission'].includes(a.status))
+                .filter(a => a.user_id === emp.id && ['Present', 'Incomplete'].includes(a.status))
                 .map(a => ({ ...emp, attendanceDate: a.date }))
         );
     }, [employees, attendanceData]);
@@ -345,10 +347,10 @@ export default function Dashboard() {
             .filter(e => e && e.id);
     }, [employees, attendanceData]);
 
-    // List of Users on Leave
+    // List of Users on Leave & Permission (not yet punched in)
     const usersOnLeave = useMemo(() => {
         return attendanceData
-            .filter(a => a.status === 'On Leave')
+            .filter(a => ['On Leave', 'Permission'].includes(a.status))
             .map(a => {
                 const emp = employees.find(e => String(e.id) === String(a.user_id));
                 return {
@@ -358,9 +360,10 @@ export default function Dashboard() {
                     department_name: emp?.department_name || a.department,
                     branch_name: emp?.branch_name || a.branch,
                     attendanceDate: a.date,
-                    leave_type: a.leave_type || 'Approved',
+                    leave_type: a.leave_type || (a.status === 'Permission' ? 'Permission' : 'Approved'),
                     reason: a.reason,
                     is_half_day: a.is_half_day,
+                    permissions: a.permissions,
                     status: a.status
                 };
             })
@@ -451,7 +454,7 @@ export default function Dashboard() {
         return dates.map(date => {
             const dateStr = format(date, 'yyyy-MM-dd');
             const dayAttendance = attendanceData.filter(a => format(parseISO(a.date), 'yyyy-MM-dd') === dateStr);
-            const present = dayAttendance.filter(a => ['Present', 'Incomplete', 'Permission'].includes(a.status)).length;
+            const present = dayAttendance.filter(a => ['Present', 'Incomplete'].includes(a.status)).length;
             const late = dayAttendance.filter(a => a.late_punch_in && !/^00:00(:00)?$/.test(a.late_punch_in) && a.late_punch_in !== 'undefined').length;
 
             return {
@@ -484,7 +487,7 @@ export default function Dashboard() {
             const deptEmployeeIds = deptEmployees.map(e => e.id);
             const present = attendanceData.filter(a =>
                 deptEmployeeIds.includes(a.user_id) &&
-                ['Present', 'Incomplete', 'Permission'].includes(a.status)
+                ['Present', 'Incomplete'].includes(a.status)
             ).length;
 
             return {
@@ -560,7 +563,7 @@ export default function Dashboard() {
             const branchEmployeeIds = branchEmployees.map(e => e.id);
             const present = attendanceData.filter(a =>
                 branchEmployeeIds.includes(a.user_id) &&
-                ['Present', 'Incomplete', 'Permission'].includes(a.status)
+                ['Present', 'Incomplete'].includes(a.status)
             ).length;
 
             const totalPotential = branchEmployees.length * rangeLength;
@@ -594,7 +597,7 @@ export default function Dashboard() {
             const shiftEmployeeIds = shiftEmployees.map(e => e.id);
             const present = attendanceData.filter(a =>
                 shiftEmployeeIds.includes(a.user_id) &&
-                ['Present', 'Incomplete', 'Permission'].includes(a.status)
+                ['Present', 'Incomplete'].includes(a.status)
             ).length;
 
             const totalPotential = shiftEmployees.length * rangeLength;
@@ -797,7 +800,7 @@ export default function Dashboard() {
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-6 mb-5">
                         <DashboardStatCard
                             title={userRole === 'employee' ? "Status" : "Workforce"}
-                            value={userRole === 'employee' ? (stats?.present.count > 0 ? 'Present' : stats?.onLeave.count > 0 ? 'On Leave' : stats?.absent.count > 0 ? 'Absent' : '---') : (stats?.totalEmployees || 0)}
+                            value={userRole === 'employee' ? (stats?.present.count > 0 ? 'Present' : stats?.permission.count > 0 ? 'Permission' : stats?.onLeave.count > 0 ? 'On Leave' : stats?.absent.count > 0 ? 'Absent' : '---') : (stats?.totalEmployees || 0)}
                             icon={Users}
                             color={userRole === 'employee'
                                 ? (stats?.present.count > 0 ? { bg: 'bg-emerald-50', text: 'text-emerald-600', main: 'bg-emerald-600', shadow: 'emerald' }
@@ -1196,11 +1199,12 @@ export default function Dashboard() {
                                                                 <span className="text-[10px] font-semibold text-gray-500 uppercase">
                                                                     {user.department_name} • {user.branch_name}
                                                                     {user.leave_type && ` • ${user.leave_type}`}
+                                                                    {user.status === 'Permission' && user.permissions?.length > 0 && ` • ${user.permissions.map(p => `${(p.start_time || '').slice(0, 5)}-${(p.end_time || '').slice(0, 5)}`).join(', ')}`}
                                                                     {!stats?.isSingleDay && user.attendanceDate && ` • ${format(parseISO(user.attendanceDate), 'MMM dd')}`}
                                                                 </span>
                                                             </div>
                                                         </div>
-                                                        <span className="px-3 py-1 bg-indigo-100 text-indigo-600 rounded-lg text-[10px] font-semibold uppercase">{user.leave_type || 'APPROVED'}</span>
+                                                        <span className={`px-3 py-1 rounded-lg text-[10px] font-semibold uppercase ${user.status === 'Permission' ? 'bg-blue-100 text-blue-600' : 'bg-indigo-100 text-indigo-600'}`}>{user.leave_type || 'APPROVED'}</span>
                                                     </div>
                                                 ))}
                                             </div>

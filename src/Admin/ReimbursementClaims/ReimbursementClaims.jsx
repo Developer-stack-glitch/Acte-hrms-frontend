@@ -35,7 +35,7 @@ export default function ReimbursementClaims() {
     const userInfo = useMemo(() => JSON.parse((localStorage.getItem('userInfo') || sessionStorage.getItem('userInfo')) || '{}'), []);
     const userRole = (userInfo.role || '').toLowerCase();
     const isAdmin = userRole === 'admin' || userRole === 'superadmin' || userRole === 'hr executive';
-    const { refreshKey: contextRefreshKey } = useNotifications();
+    const { payrollRefreshKey } = useNotifications();
 
     // State
     const [claims, setClaims] = useState([]);
@@ -70,7 +70,7 @@ export default function ReimbursementClaims() {
     useEffect(() => {
         fetchClaims();
         fetchCategories();
-    }, [filterStatus, contextRefreshKey]);
+    }, [filterStatus, payrollRefreshKey]);
 
     const fetchCategories = async () => {
         try {

@@ -25,9 +25,11 @@ import { format, startOfWeek, endOfWeek, addWeeks, subWeeks, eachDayOfInterval, 
 import { FormDate, SearchableSelect } from '../../Common/Form';
 import MultiSelectDropdown from '../../Common/MultiSelectDropdown';
 import Pagination from '../../Common/Pagination';
+import { useNotifications } from '../../utils/NotificationContext';
 
 const ShiftRoster = () => {
     const [currentDate, setCurrentDate] = useState(new Date());
+    const { attendanceRefreshKey } = useNotifications();
     const [rosterData, setRosterData] = useState([]);
     const [users, setUsers] = useState([]);
     const [metadata, setMetadata] = useState({ departments: [], shifts: [] });
@@ -75,7 +77,7 @@ const ShiftRoster = () => {
 
     useEffect(() => {
         fetchRoster();
-    }, [currentDate, filters.department]);
+    }, [currentDate, filters.department, attendanceRefreshKey]);
 
     const fetchMetadata = async () => {
         try {

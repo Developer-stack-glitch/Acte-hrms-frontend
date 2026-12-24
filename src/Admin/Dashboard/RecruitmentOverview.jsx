@@ -18,6 +18,7 @@ import { getJobsApi, getApplicantsApi, getInterviewsApi } from '../../Action/api
 import toast from 'react-hot-toast';
 import DashboardSkeleton from '../../Common/CommonSkeletonLoader/DashboardSkeleton';
 import CommonSelect from '../../Common/CommonSelect';
+import { useNotifications } from '../../utils/NotificationContext';
 
 // Stat Card Matching AssetStatCard & PayrollStatCard Style
 const RecruitmentStatCard = ({ title, value, subValueLabel, subValue, icon: Icon, color, delay, path }) => {
@@ -76,10 +77,11 @@ export default function RecruitmentOverview() {
     const [fromDate, setFromDate] = useState(subDays(new Date(), 30).toLocaleDateString('sv-SE'));
     const [toDate, setToDate] = useState(new Date().toLocaleDateString('sv-SE'));
     const [selectedDepartment, setSelectedDepartment] = useState('All');
+    const { recruitmentRefreshKey } = useNotifications();
 
     useEffect(() => {
         fetchRecruitmentData();
-    }, []);
+    }, [recruitmentRefreshKey]);
 
     const fetchRecruitmentData = async () => {
         try {

@@ -1,47 +1,116 @@
 import React, { useState } from 'react';
-import { Bell, Check, Clock, Info, AlertTriangle, Monitor } from 'lucide-react';
+import {
+    Bell, Check, Clock, Info, AlertTriangle, Monitor,
+    LifeBuoy, FileText, Briefcase, Wallet, CalendarClock, Loader2
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNotifications } from '../utils/NotificationContext';
 import { parseTimestamp } from '../utils/dateUtils';
 import { formatDistanceToNow } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 
+const ADMIN_ROLES = ['admin', 'superadmin', 'hr executive'];
+
 const NotificationBell = () => {
     const [isOpen, setIsOpen] = useState(false);
-    const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();
+    const { notifications, unreadCount, markAsRead, markAllRead, isConnected } = useNotifications();
     const [filter, setFilter] = useState('all'); // 'all' or 'unread'
+    const [markingAllRead, setMarkingAllRead] = useState(false);
     const navigate = useNavigate();
 
+    const handleMarkAllRead = async () => {
+        if (markingAllRead || unreadCount === 0) return;
+        setMarkingAllRead(true);
+        try {
+            await markAllRead();
+        } finally {
+            setMarkingAllRead(false);
+        }
+    };
 
     const filteredNotifications = filter === 'unread'
         ? notifications.filter(n => !n.is_read)
         : notifications;
 
     const getIcon = (type) => {
-        switch (type) {
-            case 'attendance': return <Clock className="text-blue-500" size={16} />;
-            case 'leave':
-            case 'request': return <AlertTriangle className="text-orange-500" size={16} />;
-            case 'reimbursement': return <Info className="text-emerald-500" size={16} />;
-            case 'asset': return <Monitor className="text-indigo-500" size={16} />;
-            case 'info': return <Info className="text-gray-500" size={16} />;
-            default: return <Bell className="text-gray-500" size={16} />;
+        const t = String(type || '').toLowerCase();
+        if (t === 'attendance' || t === 'regularisation') return <Clock className="text-blue-500" size={16} />;
+        if (t === 'shift_assigned') return <CalendarClock className="text-cyan-500" size={16} />;
+        if (t === 'leave' || t === 'request') return <AlertTriangle className="text-orange-500" size={16} />;
+        if (t === 'reimbursement' || t.startsWith('payroll_')) return <Wallet className="text-emerald-500" size={16} />;
+        if (t === 'asset') return <Monitor className="text-indigo-500" size={16} />;
+        if (t.startsWith('helpdesk_')) return <LifeBuoy className="text-rose-500" size={16} />;
+        if (t.startsWith('policy_')) return <FileText className="text-violet-500" size={16} />;
+        if (t.startsWith('job_') || t.includes('applicant') || t === 'interview_scheduled' || t === 'offer_sent') {
+            return <Briefcase className="text-amber-500" size={16} />;
         }
+        if (t === 'info') return <Info className="text-gray-500" size={16} />;
+        return <Bell className="text-gray-500" size={16} />;
     };
 
+    const handleNotificationClick = (notification) => {
+        if (!notification.is_read) markAsRead(notification.id);
+        setIsOpen(false);
+
+        let data = {};
+        try {
+            data = typeof notification.data === 'string'
+                ? JSON.parse(notification.data)
+                : (notification.data || {});
+        } catch (e) {
+            console.error('Error parsing notification data:', e);
+            data = {};
+        }
+
+        const userInfo = JSON.parse((localStorage.getItem('userInfo') || sessionStorage.getItem('userInfo')) || '{}');
+        const userRole = String(userInfo.role || '').toLowerCase().trim();
+        const isAdmin = ADMIN_ROLES.includes(userRole);
+        const nType = String(notification.type || '').toLowerCase();
+        const dType = String(data.type || '').toLowerCase();
+
+        if (nType === 'regularisation' || dType.startsWith('regularisation_')) {
+            navigate('/regularisations');
+        } else if (nType === 'leave' || dType.startsWith('leave_') || data.leave_id) {
+            navigate(isAdmin ? '/leaves/manage-leaves' : '/leaves/leave-list');
+        } else if (nType === 'reimbursement' || dType.startsWith('reimbursement_') || data.claim_id) {
+            navigate('/reimbursements');
+        } else if (nType.startsWith('payroll_') || data.payroll_run_id) {
+            navigate(isAdmin ? '/payroll' : '/payroll/my-payslips');
+        } else if (nType === 'asset' || dType.startsWith('asset_') || data.request_id || data.asset_id) {
+            navigate(isAdmin && dType === 'asset_request' ? '/asset-management' : isAdmin ? '/asset-management' : '/my-assets');
+        } else if (nType.startsWith('helpdesk_') || data.ticket_id) {
+            navigate('/dashboard/helpdesk');
+        } else if (nType.startsWith('policy_') || data.policy_id) {
+            navigate('/policies');
+        } else if (
+            nType.startsWith('job_') ||
+            nType.includes('applicant') ||
+            nType === 'interview_scheduled' ||
+            nType === 'offer_sent'
+        ) {
+            navigate(isAdmin ? '/job-recruitment' : '/career');
+        } else if (nType === 'shift_assigned') {
+            navigate(isAdmin ? '/shift-roster' : '/attendance');
+        } else if (nType === 'attendance') {
+            navigate('/attendance');
+        }
+    };
 
     return (
         <div className="relative">
             <button
                 onClick={() => setIsOpen(!isOpen)}
                 className={`p-2 lg:p-3 rounded-[10px] transition-all relative group overflow-hidden ${isOpen ? 'bg-primary/10 text-primary shadow-sm' : 'text-gray-500 hover:bg-primary/10 hover:text-primary'}`}
+                aria-label="Notifications"
             >
                 <Bell
                     size={18}
                     className={`transition-transform lg:w-5 lg:h-5 ${isOpen ? 'scale-110' : 'group-hover:scale-110'}`}
                 />
                 {unreadCount > 0 && (
-                    <span className={`absolute top-2.5 right-3 lg:top-2.1 lg:right-2.8 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white ${isOpen ? 'animate-none' : 'animate-pulse'}`} />
+                    <span className={`absolute top-2 right-2 lg:top-2.5 lg:right-2.5 min-w-[16px] h-[16px] px-1 bg-emerald-500 text-white text-[9px] font-bold rounded-full border-2 border-white flex items-center justify-center ${isOpen ? 'animate-none' : 'animate-pulse'}`}>
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
                 )}
             </button>
 
@@ -53,12 +122,18 @@ const NotificationBell = () => {
                             initial={{ opacity: 0, y: 15, scale: 0.95 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: 15, scale: 0.95 }}
-                            className="absolute right-0 mt-3 w-[380px] bg-white rounded-xl shadow-xs border border-gray-200 z-50 overflow-hidden flex flex-col max-h-[600px]"
+                            className="absolute right-0 mt-3 w-[calc(100vw-2rem)] sm:w-[380px] bg-white rounded-xl shadow-xs border border-gray-200 z-50 overflow-hidden flex flex-col max-h-[600px]"
                         >
                             {/* Header */}
                             <div className="px-6 py-5 border-b border-gray-50 flex items-center justify-between bg-white sticky top-0 z-10">
                                 <div>
-                                    <h3 className="text-lg font-semibold text-gray-800">Notifications</h3>
+                                    <div className="flex items-center gap-2">
+                                        <h3 className="text-lg font-semibold text-gray-800">Notifications</h3>
+                                        <span
+                                            title={isConnected ? 'Live updates connected' : 'Reconnecting...'}
+                                            className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'}`}
+                                        />
+                                    </div>
                                     <p className="text-xs text-gray-400 font-medium">You have {unreadCount} unread messages</p>
                                 </div>
                                 <div className="flex gap-1 p-1 bg-gray-50 rounded-full border border-gray-200">
@@ -78,7 +153,14 @@ const NotificationBell = () => {
                             </div>
 
                             {/* Notifications List */}
-                            <div className="flex-1 overflow-y-auto custom-scrollbar bg-white p-2">
+                            <div className="relative flex-1 min-h-0 flex flex-col bg-white">
+                                {markingAllRead && (
+                                    <div className="absolute inset-0 z-20 bg-white/75 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2">
+                                        <Loader2 size={24} className="text-emerald-600 animate-spin" />
+                                        <span className="text-xs font-semibold text-gray-600">Marking all as read...</span>
+                                    </div>
+                                )}
+                                <div className="flex-1 overflow-y-auto custom-scrollbar p-2">
                                 {filteredNotifications.length === 0 ? (
                                     <div className="py-20 flex flex-col items-center justify-center text-center px-10">
                                         <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
@@ -92,47 +174,7 @@ const NotificationBell = () => {
                                         {filteredNotifications.map((notification) => (
                                             <div
                                                 key={notification.id}
-                                                onClick={() => {
-                                                    if (!notification.is_read) markAsRead(notification.id);
-                                                    setIsOpen(false);
-
-                                                    // Redirection logic
-                                                    let data = {};
-                                                    try {
-                                                        data = typeof notification.data === 'string'
-                                                            ? JSON.parse(notification.data)
-                                                            : (notification.data || {});
-                                                    } catch (e) {
-                                                        console.error("Error parsing notification data:", e);
-                                                        data = {};
-                                                    }
-
-                                                    const userInfo = JSON.parse((localStorage.getItem('userInfo') || sessionStorage.getItem('userInfo')) || '{}');
-                                                    const userRole = userInfo.role;
-
-                                                    if (userRole === 'admin' || userRole === 'superadmin' || userRole?.toLowerCase() === 'hr executive') {
-                                                        if (data.type === 'leave_request' || notification.type === 'leave') {
-                                                            navigate('/leaves/manage-leaves');
-                                                        } else if (data.type === 'reimbursement_request' || notification.type === 'reimbursement') {
-                                                            navigate('/reimbursements');
-                                                        } else if (data.type === 'asset_request' || notification.type === 'asset') {
-                                                            navigate('/asset-management');
-                                                        } else if (notification.type === 'attendance') {
-                                                            navigate('/attendance');
-                                                        }
-                                                    } else {
-                                                        // Employee redirection
-                                                        if (data.type === 'leave_status_update' || data.leave_id || notification.type === 'leave') {
-                                                            navigate('/leaves/leave-list');
-                                                        } else if (data.type === 'reimbursement_status_update' || data.claim_id || notification.type === 'reimbursement') {
-                                                            navigate('/reimbursements');
-                                                        } else if (data.type === 'asset_status_update' || data.request_id || notification.type === 'asset') {
-                                                            navigate('/my-assets');
-                                                        } else if (notification.type === 'attendance') {
-                                                            navigate('/attendance');
-                                                        }
-                                                    }
-                                                }}
+                                                onClick={() => handleNotificationClick(notification)}
                                                 className={`group flex gap-4 p-4 rounded-2xl transition-all cursor-pointer border border-transparent ${!notification.is_read ? 'bg-primary/[0.02] hover:bg-primary/[0.04] border-primary/5' : 'hover:bg-gray-50'}`}
                                             >
                                                 <div className="relative shrink-0">
@@ -162,19 +204,29 @@ const NotificationBell = () => {
                                             </div>
                                         ))}
                                     </div>
-
                                 )}
+                                </div>
                             </div>
 
                             {/* Footer */}
-                            {notifications.length > 0 && (
+                            {notifications.length > 0 && (unreadCount > 0 || markingAllRead) && (
                                 <div className="px-4 py-3 border-t border-gray-50 bg-gray-50/50 flex items-center justify-center">
                                     <button
-                                        onClick={markAllRead}
-                                        className="text-[14px] font-semibold text-emerald-600 hover:text-emerald-700 transition-colors flex items-center gap-2"
+                                        onClick={handleMarkAllRead}
+                                        disabled={markingAllRead}
+                                        className="text-[14px] font-semibold text-emerald-600 hover:text-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
                                     >
-                                        <Check size={14} />
-                                        Mark all as read
+                                        {markingAllRead ? (
+                                            <>
+                                                <Loader2 size={14} className="animate-spin" />
+                                                Marking all as read...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Check size={14} />
+                                                Mark all as read
+                                            </>
+                                        )}
                                     </button>
                                 </div>
                             )}

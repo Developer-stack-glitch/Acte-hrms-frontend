@@ -7,6 +7,7 @@ import { getTodayStatusApi, webClockInApi, webClockOutApi, startBreakApi, endBre
 import { format } from 'date-fns';
 import ConfirmationModal from '../../Common/ConfirmationModal';
 import Tooltip from '../../Common/Tooltip';
+import { useNotifications } from '../../utils/NotificationContext';
 
 // User Defined Audio Assets (from public directory)
 const clockInSound = '/clock-in.mp3';
@@ -29,6 +30,7 @@ const WebClockWidget = ({ userId, onActionSuccess }) => {
     const [activeTeamCount, setActiveTeamCount] = useState(0);
     const [userData, setUserData] = useState(null);
     const [quote, setQuote] = useState('');
+    const { attendanceRefreshKey } = useNotifications();
 
     const quotes = [
         "The only way to do great work is to love what you do.",
@@ -90,9 +92,12 @@ const WebClockWidget = ({ userId, onActionSuccess }) => {
 
     useEffect(() => {
         fetchStatus();
+    }, [fetchStatus, attendanceRefreshKey]);
+
+    useEffect(() => {
         const interval = setInterval(() => setCurrentTime(new Date()), 1000);
         return () => clearInterval(interval);
-    }, [fetchStatus]);
+    }, []);
 
     // Update timers
     useEffect(() => {

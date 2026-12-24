@@ -207,7 +207,7 @@ const Regularisations = () => {
     const [reasonModalOpen, setReasonModalOpen] = useState(false);
 
     const [totalRequests, setTotalRequests] = useState(0);
-    const { refreshKey: contextRefreshKey } = useNotifications();
+    const { regularisationRefreshKey } = useNotifications();
 
     const userInfo = useMemo(() => JSON.parse((localStorage.getItem('userInfo') || sessionStorage.getItem('userInfo')) || '{}'), []);
     const userRole = (userInfo.role || '').toLowerCase().trim();
@@ -232,7 +232,7 @@ const Regularisations = () => {
             fetchRequests();
         }, 400); // debounce search & date filters
         return () => clearTimeout(timeoutId);
-    }, [refreshKey, statusFilter, page, pageSize, searchTerm, startDate, endDate, contextRefreshKey]);
+    }, [refreshKey, statusFilter, page, pageSize, searchTerm, startDate, endDate, regularisationRefreshKey]);
 
     const fetchRequests = async () => {
         try {

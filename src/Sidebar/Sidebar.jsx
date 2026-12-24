@@ -15,6 +15,7 @@ import {
     ShieldCheck,
     BarChart3,
     ClipboardCheck,
+    FileCheck2,
     Settings as SettingsIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -120,6 +121,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, isMobileOpen, set
                 { id: 'company_policies', icon: ShieldCheck, label: 'Company Policies', to: '/policies' },
                 { id: 'asset_management', icon: ToolCase, label: isAdmin ? 'Asset Management' : 'My Assets', to: isAdmin ? '/asset-management' : '/my-assets' },
                 { id: 'jobs_recruitment', icon: UserPlus, label: isAdmin ? 'Jobs & Recruitment' : 'Career Portal', to: isAdmin ? '/job-recruitment' : '/career' },
+                { id: 'assessments', icon: FileCheck2, label: 'Assessments', to: '/assessments' },
             ]
         },
         {
@@ -138,7 +140,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, isMobileOpen, set
             if (userRole === 'superadmin' || userRole === 'hr executive') return true;
             if (item.show === false) return false;
             if (item.show === true) return true;
-            if (item.id === 'regularisations' || item.id === 'settings') return true;
+            if (item.id === 'regularisations' || item.id === 'settings' || item.id === 'assessments') return true;
             return permissions.includes(item.id);
         })
     })).filter(section => section.items.length > 0);

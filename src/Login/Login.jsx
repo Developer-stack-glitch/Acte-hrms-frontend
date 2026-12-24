@@ -87,7 +87,8 @@ export default function Login() {
                 localStorage.removeItem('userInfo');
                 localStorage.removeItem('companyId');
             }
-            
+
+            window.dispatchEvent(new Event('auth-changed'));
             toast.success('Login successful!');
             navigate('/dashboard');
         } catch (error) {

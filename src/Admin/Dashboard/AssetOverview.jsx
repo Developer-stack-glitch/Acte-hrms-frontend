@@ -20,6 +20,7 @@ import {
 } from '../../Action/api';
 import toast from 'react-hot-toast';
 import DashboardSkeleton from '../../Common/CommonSkeletonLoader/DashboardSkeleton';
+import { useNotifications } from '../../utils/NotificationContext';
 
 // Premium Stat Card Component for Assets
 const AssetStatCard = ({ title, value, subValueLabel, subValue, icon: Icon, color, delay, path }) => {
@@ -83,10 +84,11 @@ export default function AssetOverview() {
     const [fromDate, setFromDate] = useState(subDays(new Date(), 30).toLocaleDateString('sv-SE'));
     const [toDate, setToDate] = useState(new Date().toLocaleDateString('sv-SE'));
     const [filters, setFilters] = useState({});
+    const { assetRefreshKey } = useNotifications();
 
     useEffect(() => {
         fetchData();
-    }, [fromDate, toDate, filters]);
+    }, [fromDate, toDate, filters, assetRefreshKey]);
 
     const fetchData = async () => {
         try {

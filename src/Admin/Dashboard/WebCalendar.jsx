@@ -20,6 +20,7 @@ import {
 } from 'date-fns';
 import { getAttendanceApi } from '../../Action/api';
 import { useNavigate } from 'react-router-dom';
+import { useNotifications } from '../../utils/NotificationContext';
 
 const WebCalendar = ({ userId, refreshKey }) => {
     const navigate = useNavigate();
@@ -28,6 +29,7 @@ const WebCalendar = ({ userId, refreshKey }) => {
     const [loading, setLoading] = useState(false);
     const [selectedDetail, setSelectedDetail] = useState(null);
     const containerRef = useRef(null);
+    const { attendanceRefreshKey } = useNotifications();
 
     const fetchAttendance = async () => {
         if (!userId) return;
@@ -50,7 +52,7 @@ const WebCalendar = ({ userId, refreshKey }) => {
 
     useEffect(() => {
         fetchAttendance();
-    }, [currentDate, userId, refreshKey]);
+    }, [currentDate, userId, refreshKey, attendanceRefreshKey]);
 
     const days = useMemo(() => {
         const start = startOfWeek(startOfMonth(currentDate));

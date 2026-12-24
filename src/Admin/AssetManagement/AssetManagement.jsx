@@ -28,6 +28,7 @@ import {
     API_URL
 } from '../../Action/api';
 import FullPageLoader from '../../Common/FullPageLoader';
+import { useNotifications } from '../../utils/NotificationContext';
 
 const STATUSES = ['Available', 'Assigned', 'Maintenance', 'Broken'];
 
@@ -106,6 +107,7 @@ export default function AssetManagement() {
 
     const [totalRecords, setTotalRecords] = useState(0);
     const [stats, setStats] = useState({ total: 0, available: 0, assigned: 0, issues: 0 });
+    const { assetRefreshKey } = useNotifications();
 
     useEffect(() => {
         fetchInitialData();
@@ -124,7 +126,7 @@ export default function AssetManagement() {
         } else {
             fetchRequestsData();
         }
-    }, [pagination.current, pagination.pageSize, searchTerm, filterCategory, filterStatus, activeTab]);
+    }, [pagination.current, pagination.pageSize, searchTerm, filterCategory, filterStatus, activeTab, assetRefreshKey]);
 
     const fetchInitialData = async () => {
         try {

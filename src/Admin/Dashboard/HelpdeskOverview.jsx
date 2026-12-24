@@ -23,6 +23,7 @@ import {
 import toast from 'react-hot-toast';
 import DashboardSkeleton from '../../Common/CommonSkeletonLoader/DashboardSkeleton';
 import CommonSelect from '../../Common/CommonSelect';
+import { useNotifications } from '../../utils/NotificationContext';
 
 // Stat Card Matching Asset & Recruitment Overview Style
 const HelpdeskStatCard = ({ title, value, subValueLabel, subValue, icon: Icon, color, delay, onClick }) => {
@@ -70,6 +71,7 @@ const HelpdeskStatCard = ({ title, value, subValueLabel, subValue, icon: Icon, c
 
 export default function HelpdeskOverview() {
     const [loading, setLoading] = useState(true);
+    const { helpdeskRefreshKey } = useNotifications();
     const [tickets, setTickets] = useState([]);
     const [stats, setStats] = useState({
         total: 0,
@@ -125,7 +127,7 @@ export default function HelpdeskOverview() {
 
     useEffect(() => {
         fetchInitialData();
-    }, [categoryFilter, priorityFilter, statusFilter, fromDate, toDate]);
+    }, [categoryFilter, priorityFilter, statusFilter, fromDate, toDate, helpdeskRefreshKey]);
 
     const fetchInitialData = async () => {
         try {
@@ -338,7 +340,7 @@ export default function HelpdeskOverview() {
                 </div>
 
                 {/* Sub-Header Filter Bar: Filter Pills & Date Range */}
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 sm:p-3 rounded-2xl border border-gray-200/90 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 sm:p-3 rounded-2xl border border-gray-200/90">
                     {/* Left: Filter Pills */}
                     <div className="flex flex-wrap items-center gap-2">
                         {/* Category Dropdown with CommonSelect */}

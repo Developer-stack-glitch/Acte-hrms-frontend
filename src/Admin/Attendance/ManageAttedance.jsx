@@ -24,6 +24,7 @@ import UserFilter from '../User/UserFilter';
 import AttendanceSkeleton from '../../Common/CommonSkeletonLoader/AttendanceSkeleton';
 import NoData from '../../Common/NoData';
 import CommonSelect from '../../Common/CommonSelect';
+import { useNotifications } from '../../utils/NotificationContext';
 
 const StatCard = ({ title, value, percentage, isPositive, todayCount, textColor, showInfo, delay = 0 }) => {
     const [isHovered, setIsHovered] = useState(false);
@@ -141,6 +142,7 @@ export default function ManageAttedance() {
     const userInfo = useMemo(() => JSON.parse((localStorage.getItem('userInfo') || sessionStorage.getItem('userInfo')) || '{}'), []);
     const userRole = userInfo.role;
     const userId = userInfo._id;
+    const { attendanceRefreshKey } = useNotifications();
 
     const daysInRange = useMemo(() => {
         try {
@@ -225,7 +227,7 @@ export default function ManageAttedance() {
 
     useEffect(() => {
         fetchData();
-    }, [fromDate, toDate, filters, currentPage, pageSize, debouncedSearch]);
+    }, [fromDate, toDate, filters, currentPage, pageSize, debouncedSearch, attendanceRefreshKey]);
 
     const fetchData = async () => {
         const fetchId = ++fetchIdRef.current;

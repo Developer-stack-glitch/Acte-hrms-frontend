@@ -5,6 +5,7 @@ import { getOpenPositionsApi } from '../Action/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { JobBoardSkeleton } from '../Common/CommonSkeletonLoader/JobRecruitmentSkeleton';
+import { useNotifications } from '../utils/NotificationContext';
 
 const JobDetailsModal = ({ job, onClose }) => {
     if (!job) return null;
@@ -204,10 +205,11 @@ export default function OpenJobs() {
     const [loading, setLoading] = useState(true);
     const [selectedJob, setSelectedJob] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const { recruitmentRefreshKey } = useNotifications();
 
     useEffect(() => {
         fetchJobs();
-    }, []);
+    }, [recruitmentRefreshKey]);
 
     const fetchJobs = async () => {
         try {

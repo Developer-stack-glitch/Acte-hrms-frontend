@@ -13,11 +13,13 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { getPoliciesApi, createPolicyApi, updatePolicyApi, deletePolicyApi, API_URL } from '../../Action/api';
 import toast from 'react-hot-toast';
+import DOMPurify from 'dompurify';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { FormInput, FormSelect } from '../../Common/Form';
 import DualPanelSkeleton from '../../Common/CommonSkeletonLoader/DualPanelSkeleton';
 import NoData from '../../Common/NoData';
+import { useNotifications } from '../../utils/NotificationContext';
 
 const quillModules = {
     toolbar: [
@@ -47,10 +49,11 @@ const Policies = () => {
 
     const userInfo = JSON.parse((localStorage.getItem('userInfo') || sessionStorage.getItem('userInfo')) || '{}');
     const isAdmin = userInfo.role === 'admin' || userInfo.role === 'superadmin' || userInfo.role?.toLowerCase() === 'hr executive';
+    const { policyRefreshKey } = useNotifications();
 
     useEffect(() => {
         fetchPolicies();
-    }, []);
+    }, [policyRefreshKey]);
 
     const fetchPolicies = async (activeId = null) => {
         // Only show main loader if there's no data yet
@@ -155,11 +158,13 @@ const Policies = () => {
     const cleanHtml = (html) => {
         if (!html) return '';
 
-        return html
+        const normalized = html
             .replace(/&nbsp;/g, ' ')
             .replace(/>\s+</g, '><')
             .replace(/\n/g, '')
             .trim();
+
+        return DOMPurify.sanitize(normalized);
     };
 
     return (

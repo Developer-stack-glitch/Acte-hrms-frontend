@@ -89,7 +89,7 @@ export default function PayrollDashboard() {
         payEquity: []
     });
     const [searchTerm, setSearchTerm] = useState('');
-    const { refreshKey: contextRefreshKey } = useNotifications();
+    const { payrollRefreshKey } = useNotifications();
 
     const userInfo = useMemo(() => {
         try {
@@ -109,7 +109,7 @@ export default function PayrollDashboard() {
 
     useEffect(() => {
         fetchData();
-    }, [fromDate, toDate, filters, activePreset, contextRefreshKey]);
+    }, [fromDate, toDate, filters, activePreset, payrollRefreshKey]);
 
     const fetchData = async () => {
         try {

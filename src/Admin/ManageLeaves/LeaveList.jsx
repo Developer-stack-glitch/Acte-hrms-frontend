@@ -317,7 +317,7 @@ export default function LeaveList() {
     const [approvedTotal, setApprovedTotal] = useState(0);
     const [rejectedTotal, setRejectedTotal] = useState(0);
     const [pendingTotal, setPendingTotal] = useState(0);
-    const { refreshKey: contextRefreshKey } = useNotifications();
+    const { leaveRefreshKey } = useNotifications();
 
     const userInfo = React.useMemo(() => JSON.parse((localStorage.getItem('userInfo') || sessionStorage.getItem('userInfo')) || '{}'), []);
     const userRole = (userInfo.role || '').toLowerCase();
@@ -398,7 +398,7 @@ export default function LeaveList() {
 
     useEffect(() => {
         fetchLeaves();
-    }, [page, pageSize, debouncedSearch, statusFilter, startDate, endDate, contextRefreshKey]);
+    }, [page, pageSize, debouncedSearch, statusFilter, startDate, endDate, leaveRefreshKey]);
 
     // Reset page on filter/search change
     useEffect(() => {

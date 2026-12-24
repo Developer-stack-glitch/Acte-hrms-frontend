@@ -8,6 +8,7 @@ import { FormInput, FormSelect, FormTextarea } from '../Common/Form';
 
 import DataTable from '../Common/DataTable';
 import { formatISTDate } from '../utils/dateUtils';
+import { useNotifications } from '../utils/NotificationContext';
 
 const getCategoryIcon = (category) => {
     switch (category?.toLowerCase()) {
@@ -50,10 +51,11 @@ export default function MyAssets() {
     });
     const [isReasonModalOpen, setIsReasonModalOpen] = useState(false);
     const [viewingReason, setViewingReason] = useState(null);
+    const { assetRefreshKey } = useNotifications();
 
     useEffect(() => {
         fetchData();
-    }, []);
+    }, [assetRefreshKey]);
 
     const fetchData = async () => {
         try {

@@ -121,7 +121,7 @@ const ValidationModal = ({ isOpen, onClose, formula, formulaId, companyId, onSuc
                                         {result.processSteps?.map((step, idx) => (
                                             <li key={idx} className="flex items-start gap-2 text-[12.5px] text-emerald-700/90 font-medium">
                                                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
-                                                <span dangerouslySetInnerHTML={{ __html: step.replace(/`([^`]+)`/g, '<code class="bg-emerald-100/50 px-1 rounded text-emerald-900">$1</code>') }} />
+                                                <span dangerouslySetInnerHTML={{ __html: String(step).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/`([^`]+)`/g, '<code class="bg-emerald-100/50 px-1 rounded text-emerald-900">$1</code>') }} />
                                             </li>
                                         ))}
                                     </ul>

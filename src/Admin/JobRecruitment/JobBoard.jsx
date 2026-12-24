@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, MapPin, Briefcase, DollarSign, Clock, Edit2, Trash2, X, ChevronRight, User, Users, Globe, Building2 } from 'lucide-react';
 import { getJobsApi, deleteJobApi } from '../../Action/api';
+import DOMPurify from 'dompurify';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import ConfirmationModal from '../../Common/ConfirmationModal';
 import { JobBoardSkeleton } from '../../Common/CommonSkeletonLoader/JobRecruitmentSkeleton';
+import { useNotifications } from '../../utils/NotificationContext';
 
 const JobDetailsModal = ({ job, onClose }) => {
     const navigate = useNavigate();
@@ -72,7 +74,7 @@ const JobDetailsModal = ({ job, onClose }) => {
                                 </h3>
                                 <div
                                     className="text-[15px] text-gray-600 leading-relaxed rich-text-preview"
-                                    dangerouslySetInnerHTML={{ __html: job.description }}
+                                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.description || '') }}
                                 />
                             </section>
 
@@ -85,7 +87,7 @@ const JobDetailsModal = ({ job, onClose }) => {
                                     </h3>
                                     <div
                                         className="text-[15px] text-gray-600 leading-relaxed rich-text-preview"
-                                        dangerouslySetInnerHTML={{ __html: job.requirements }}
+                                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.requirements || '') }}
                                     />
                                 </section>
                             )}
@@ -240,10 +242,11 @@ const JobBoard = () => {
     const [selectedJob, setSelectedJob] = useState(null);
     const [deleteModal, setDeleteModal] = useState({ show: false, jobId: null });
     const [isDeleting, setIsDeleting] = useState(false);
+    const { recruitmentRefreshKey } = useNotifications();
 
     useEffect(() => {
         fetchJobs();
-    }, []);
+    }, [recruitmentRefreshKey]);
 
     const fetchJobs = async () => {
         try {

@@ -19,6 +19,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recha
 import { X } from 'lucide-react';
 import { ManageLeavesSkeleton } from '../../Common/CommonSkeletonLoader/LeaveSkeleton';
 import FullPageLoader from '../../Common/FullPageLoader';
+import { useNotifications } from '../../utils/NotificationContext';
 
 const RejectionModal = ({ isOpen, onClose, onConfirm, loading }) => {
     const [note, setNote] = useState('');
@@ -106,6 +107,7 @@ export default function ManageLeavesContent({ onViewAll }) {
     const userRole = (userInfo.role || '').toLowerCase();
     const isAdmin = userRole === 'admin' || userRole === 'superadmin' || userRole === 'hr executive';
     const userId = userInfo._id || userInfo.id;
+    const { leaveRefreshKey } = useNotifications();
 
     const [leaves, setLeaves] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -162,17 +164,13 @@ export default function ManageLeavesContent({ onViewAll }) {
 
     useEffect(() => {
         fetchLeaves();
-    }, [startDate, endDate]);
+    }, [startDate, endDate, leaveRefreshKey]);
 
     const handleReset = () => {
         setSearchTerm('');
         setStartDate('');
         setEndDate('');
     };
-
-    useEffect(() => {
-        fetchLeaves();
-    }, []);
 
     const stats = useMemo(() => {
         const pending = leaves.filter(l => l.status === 'Pending').length;

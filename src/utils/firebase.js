@@ -72,6 +72,13 @@ export const requestForToken = async () => {
   }
 };
 
+export const subscribeToForegroundMessages = (callback) => {
+  if (!messaging) return () => {};
+  return onMessage(messaging, (payload) => {
+    callback(payload);
+  });
+};
+
 export const onMessageListener = () =>
   new Promise((resolve) => {
     if (!messaging) return resolve(null);

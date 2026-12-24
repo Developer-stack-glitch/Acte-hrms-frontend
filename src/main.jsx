@@ -1,10 +1,12 @@
 import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { ConfigProvider } from 'antd';
 import MainLayout from './Common/MainLayout';
 import ProtectedRoute from './Common/ProtectedRoute';
 import PublicRoute from './Common/PublicRoute';
 import FullPageLoader from './Common/FullPageLoader';
+import AssessmentsSkeleton from './Common/CommonSkeletonLoader/AssessmentsSkeleton';
 import './index.css';
 import { Toaster } from 'react-hot-toast';
 import { NotificationProvider } from './utils/NotificationContext';
@@ -31,6 +33,9 @@ const CreateJob = lazy(() => import('./Admin/JobRecruitment/CreateJob'));
 const Policies = lazy(() => import('./Admin/Policies/Policies'));
 const Reports = lazy(() => import('./Admin/Reports/Reports'));
 const Settings = lazy(() => import('./Common/Settings/Settings'));
+const OnlineTestPortal = lazy(() => import('./OnlineTest/OnlineTestPortal'));
+const CandidateTestPage = lazy(() => import('./OnlineTest/CandidateTestPage'));
+const CrmUserTestPage = lazy(() => import('./OnlineTest/CrmUserTestPage'));
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'hr executive'];
 const MANAGEMENT_ROLES = ['admin', 'superadmin'];
@@ -38,6 +43,44 @@ const MANAGEMENT_ROLES = ['admin', 'superadmin'];
 const SuspenseLoader = () => <FullPageLoader isLoading={true} message="Loading module..." />;
 
 createRoot(document.getElementById('root')).render(
+  <ConfigProvider
+    theme={{
+      token: {
+        fontFamily: "'Poppins', ui-sans-serif, system-ui, -apple-system, sans-serif",
+        colorPrimary: '#1d4ed8',
+        colorPrimaryHover: '#1e40af',
+        colorInfo: '#1d4ed8',
+        colorError: '#e11d48',
+        colorText: '#0f172a',
+        colorTextSecondary: '#475569',
+        colorBorder: '#e2e8f0',
+        borderRadius: 10,
+      },
+      components: {
+        Table: {
+          headerBg: 'rgba(29, 78, 216, 0.05)',
+          headerColor: '#1d4ed8',
+          headerSplitColor: 'transparent',
+          rowHoverBg: 'rgba(248, 250, 252, 0.9)',
+          borderColor: '#f1f5f9',
+          cellPaddingBlock: 14,
+          cellPaddingInline: 18,
+        },
+        Button: {
+          fontWeight: 500,
+          controlHeight: 38,
+        },
+        Input: {
+          activeBorderColor: '#1d4ed8',
+          hoverBorderColor: '#93c5fd',
+        },
+        Select: {
+          optionSelectedBg: '#eff6ff',
+          optionSelectedColor: '#1d4ed8',
+        },
+      },
+    }}
+  >
   <NotificationProvider>
     <Router>
       <Toaster />
@@ -59,6 +102,8 @@ createRoot(document.getElementById('root')).render(
               </PublicRoute>
             }
           />
+          <Route path="/online-test" element={<CandidateTestPage />} />
+          <Route path="/online-test/:testCode" element={<CandidateTestPage />} />
           <Route
             path="/"
             element={
@@ -84,6 +129,15 @@ createRoot(document.getElementById('root')).render(
             <Route path="career" element={<OpenJobs />} />
             <Route path="job-recruitment/:tabId?" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><JobRecruitment /></ProtectedRoute>} />
             <Route path="job-recruitment/create/:id?" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><CreateJob /></ProtectedRoute>} />
+            <Route
+              path="assessments"
+              element={
+                <Suspense fallback={<AssessmentsSkeleton />}>
+                  <OnlineTestPortal />
+                </Suspense>
+              }
+            />
+            <Route path="assessments/take/:testCode" element={<CrmUserTestPage />} />
             <Route path="policies" element={<Policies />} />
             <Route path="reports/:tabId?" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><Reports /></ProtectedRoute>} />
             <Route path="settings" element={<Settings />} />
@@ -95,4 +149,5 @@ createRoot(document.getElementById('root')).render(
       </Suspense>
     </Router>
   </NotificationProvider>
+  </ConfigProvider>
 );

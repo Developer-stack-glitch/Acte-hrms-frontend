@@ -10,6 +10,7 @@ import Pagination from '../../Common/Pagination';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import TableSkeleton from '../../Common/CommonSkeletonLoader/TableSkeleton';
 import ListSkeleton from '../../Common/CommonSkeletonLoader/ListSkeleton';
+import { useNotifications } from '../../utils/NotificationContext';
 
 export default function BiometricManual() {
     const { tabId, subId } = useParams();
@@ -26,6 +27,7 @@ export default function BiometricManual() {
 
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(true);
+    const { attendanceRefreshKey } = useNotifications();
     const [employees, setEmployees] = useState([]);
     const [attendanceList, setAttendanceList] = useState([]);
     const [biometricLogs, setBiometricLogs] = useState([]);
@@ -239,7 +241,7 @@ export default function BiometricManual() {
             fetchAttendance();
         }, 250);
         return () => clearTimeout(timer);
-    }, [historyStartDate, historyEndDate, currentPage, pageSize, statusFilter, searchQuery]);
+    }, [historyStartDate, historyEndDate, currentPage, pageSize, statusFilter, searchQuery, attendanceRefreshKey]);
 
     const fetchBiometric = async () => {
         try {
