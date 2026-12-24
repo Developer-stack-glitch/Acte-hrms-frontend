@@ -102,9 +102,8 @@ function SortableSectionCard({
       style={style}
       {...attributes}
       {...listeners}
-      className={`ot-section-item ${isActive ? "active" : ""} ${
-        isDragging ? "ot-sortable-dragging" : ""
-      }`}
+      className={`ot-section-item ${isActive ? "active" : ""} ${isDragging ? "ot-sortable-dragging" : ""
+        }`}
       onClick={() => onSelect(sec.id)}
     >
       <div
@@ -144,6 +143,7 @@ function SortableSectionCard({
             <Button
               type="text"
               size="small"
+              className="ot-section-action-btn"
               icon={<FiEdit2 size={13} />}
               onClick={(e) => onEdit(sec, e)}
             />
@@ -152,7 +152,7 @@ function SortableSectionCard({
             <Button
               type="text"
               size="small"
-              danger
+              className="ot-section-action-btn danger"
               icon={<FiTrash2 size={13} />}
               onClick={() => onDelete(sec)}
             />
@@ -162,36 +162,24 @@ function SortableSectionCard({
       {sec.description && (
         <div
           style={{
-            fontSize: 11.5,
+            fontSize: 12,
             color: "#64748b",
-            marginTop: 3,
+            marginTop: 4,
             paddingLeft: 20,
+            lineHeight: 1.4,
           }}
         >
           {sec.description}
         </div>
       )}
-      <div
-        style={{
-          display: "flex",
-          gap: 8,
-          marginTop: 8,
-          paddingLeft: 20,
-          fontSize: 11.5,
-          color: "#475569",
-        }}
-      >
-        <span
-          className="ot-kpi-pill"
-          style={{ background: "#eff6ff", color: "#1d4ed8" }}
-        >
-          {sec.questions?.length || 0} Qs
+      <div className="ot-section-meta-row">
+        <span>
+          {sec.questions?.length || 0}{" "}
+          {(sec.questions?.length || 0) === 1 ? "Question" : "Questions"}
         </span>
-        <span
-          className="ot-kpi-pill"
-          style={{ background: "#f1f5f9", color: "#334155" }}
-        >
-          {sec.total_marks || 0} Marks
+        <span className="ot-section-meta-dot" />
+        <span>
+          {sec.total_marks || 0} {Number(sec.total_marks || 0) === 1 ? "Mark" : "Marks"}
         </span>
       </div>
     </div>
@@ -246,9 +234,8 @@ function SortableQuestionCard({ q, qIdx, onEdit, onDelete }) {
             Q{qIdx + 1}
           </span>
           <span
-            className={`ot-badge ${
-              q.question_type === "mcq" ? "ot-badge-sky" : "ot-badge-violet"
-            }`}
+            className={`ot-badge ${q.question_type === "mcq" ? "ot-badge-sky" : "ot-badge-violet"
+              }`}
           >
             <span className="ot-badge-dot" />
             {q.question_type === "mcq"
@@ -508,13 +495,13 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
     setPaper((prev) =>
       prev
         ? {
-            ...prev,
-            sections: prev.sections.map((s) =>
-              s.id === activeSection.id
-                ? { ...s, questions: reorderedQuestions }
-                : s,
-            ),
-          }
+          ...prev,
+          sections: prev.sections.map((s) =>
+            s.id === activeSection.id
+              ? { ...s, questions: reorderedQuestions }
+              : s,
+          ),
+        }
         : prev,
     );
     try {
@@ -628,9 +615,9 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
       options:
         q.options && q.options.length > 0
           ? q.options.map((o) => ({
-              option_text: o.option_text,
-              is_correct: Number(o.is_correct) === 1 ? 1 : 0,
-            }))
+            option_text: o.option_text,
+            is_correct: Number(o.is_correct) === 1 ? 1 : 0,
+          }))
           : DEFAULT_OPTIONS.map((o) => ({ ...o })),
     });
     setQuestionDrawerOpen(true);
@@ -707,8 +694,8 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
           : null,
         question_order:
           questionForm.question_order !== undefined &&
-          questionForm.question_order !== null &&
-          questionForm.question_order !== ""
+            questionForm.question_order !== null &&
+            questionForm.question_order !== ""
             ? Number(questionForm.question_order)
             : undefined,
       });
@@ -822,13 +809,12 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
             >
               <span className="ot-test-code-badge">{paper.test_code}</span>
               <span
-                className={`ot-badge ${
-                  paper.status === "published"
-                    ? "ot-badge-emerald"
-                    : paper.status === "closed"
-                      ? "ot-badge-rose"
-                      : "ot-badge-amber"
-                }`}
+                className={`ot-badge ${paper.status === "published"
+                  ? "ot-badge-emerald"
+                  : paper.status === "closed"
+                    ? "ot-badge-rose"
+                    : "ot-badge-amber"
+                  }`}
                 style={{ textTransform: "capitalize" }}
               >
                 <span className="ot-badge-dot" />
@@ -849,23 +835,28 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
             >
               {paper.title}
             </h2>
-            <div className="ot-meta-pills">
-              <span className="ot-meta-pill">
-                <FiLayers color="#1d4ed8" /> {paper.sections?.length || 0}{" "}
-                Sections
+            <div className="ot-builder-stats-row">
+              <span className="ot-builder-stat-item">
+                <FiLayers size={14} /> {paper.sections?.length || 0}{" "}
+                {(paper.sections?.length || 0) === 1 ? "Section" : "Sections"}
               </span>
-              <span className="ot-meta-pill">
-                <FiFileText color="#1d4ed8" /> {paper.total_questions || 0}{" "}
-                Questions
+              <span className="ot-builder-stat-divider" />
+              <span className="ot-builder-stat-item">
+                <FiFileText size={14} /> {paper.total_questions || 0}{" "}
+                {(paper.total_questions || 0) === 1 ? "Question" : "Questions"}
               </span>
-              <span className="ot-meta-pill">
-                <FiAward color="#1d4ed8" /> {paper.total_marks || 0} Total Marks
+              <span className="ot-builder-stat-divider" />
+              <span className="ot-builder-stat-item">
+                <FiAward size={14} /> {paper.total_marks || 0}{" "}
+                {Number(paper.total_marks || 0) === 1 ? "Mark" : "Marks"}
               </span>
-              <span className="ot-meta-pill">
-                <FiClock color="#1d4ed8" /> {paper.duration_minutes} Mins
+              <span className="ot-builder-stat-divider" />
+              <span className="ot-builder-stat-item">
+                <FiClock size={14} /> {paper.duration_minutes} Mins
               </span>
-              <span className="ot-meta-pill">
-                Pass: {paper.pass_percentage}%
+              <span className="ot-builder-stat-divider" />
+              <span className="ot-builder-stat-item">
+                Pass: {Number(paper.pass_percentage)}%
               </span>
             </div>
           </div>
@@ -915,19 +906,34 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
             }}
           >
             <div>
-              <h4 style={{ margin: 0, fontWeight: 700, color: "#0f172a", fontSize: 14 }}>
-                Sections ({paper.sections?.length || 0})
-              </h4>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <h4 style={{ margin: 0, fontWeight: 600, color: "#0f172a", fontSize: 14.5 }}>
+                  Sections
+                </h4>
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    color: "#475569",
+                    background: "#f1f5f9",
+                    border: "1px solid #e2e8f0",
+                    padding: "1px 8px",
+                    borderRadius: 999,
+                  }}
+                >
+                  {paper.sections?.length || 0}
+                </span>
+              </div>
               <span style={{ fontSize: 11.5, color: "#64748b" }}>
-                Drag to reorder sections
+                Drag to reorder
               </span>
             </div>
             <Button
               type="primary"
               size="small"
-              icon={<FiPlus />}
+              icon={<FiPlus size={13} />}
               className="ot-btn-primary"
-              style={{ height: 28, padding: "0 10px" }}
+              style={{ height: 30, padding: "0 12px", borderRadius: 8 }}
               onClick={openAddSection}
             >
               Add
@@ -1035,14 +1041,34 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
               </div>
 
               {!activeSection.questions || activeSection.questions.length === 0 ? (
-                <div style={{ padding: "40px 16px", textAlign: "center" }}>
-                  <Empty
-                    description={
-                      <span style={{ color: "#64748b" }}>
-                        No questions in <b>{activeSection.title}</b> yet. Add an MCQ or Written answer question above!
-                      </span>
-                    }
-                  />
+                <div className="ot-builder-empty">
+                  <div className="ot-builder-empty-icon">
+                    <FiFileText size={24} />
+                  </div>
+                  <h4 className="ot-builder-empty-title">No questions yet</h4>
+                  <p className="ot-builder-empty-desc">
+                    Start building <strong>{activeSection.title}</strong> by adding a
+                    multiple-choice or written response question.
+                  </p>
+                  <Space wrap>
+                    <Button
+                      type="primary"
+                      icon={<FiCheckSquare size={14} />}
+                      className="ot-btn-primary"
+                      style={{ height: 36, padding: "0 16px", borderRadius: 8 }}
+                      onClick={() => openAddQuestion("mcq")}
+                    >
+                      Add MCQ Question
+                    </Button>
+                    <Button
+                      icon={<FiAlignLeft size={14} />}
+                      className="ot-btn-outline"
+                      style={{ height: 36, padding: "0 16px", borderRadius: 8 }}
+                      onClick={() => openAddQuestion("written")}
+                    >
+                      Add Written Question
+                    </Button>
+                  </Space>
                 </div>
               ) : (
                 <DndContext
@@ -1190,9 +1216,8 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
             </div>
             <div className="ot-qtype-grid">
               <div
-                className={`ot-qtype-card ${
-                  questionForm.question_type === "mcq" ? "active" : ""
-                }`}
+                className={`ot-qtype-card ${questionForm.question_type === "mcq" ? "active" : ""
+                  }`}
                 onClick={() =>
                   setQuestionForm((p) => ({
                     ...p,
@@ -1215,9 +1240,8 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
               </div>
 
               <div
-                className={`ot-qtype-card ${
-                  questionForm.question_type === "written" ? "active" : ""
-                }`}
+                className={`ot-qtype-card ${questionForm.question_type === "written" ? "active" : ""
+                  }`}
                 onClick={() =>
                   setQuestionForm((p) => ({
                     ...p,
@@ -1257,6 +1281,7 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
 
           <CommonTextArea
             label="Question Text"
+            placeholder={"Type Question"}
             required
             disableAutoCapitalize={true}
             value={questionForm.question_text}
@@ -1271,6 +1296,7 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
 
           <CommonTextArea
             label="Code Snippet / Reference Scenario (Optional)"
+            placeholder={"Type Code Snippet"}
             disableAutoCapitalize={true}
             textAreaStyle={{ fontFamily: "monospace", fontSize: 12.5 }}
             value={questionForm.code_snippet}
@@ -1427,7 +1453,7 @@ export default function QuestionPaperBuilder({ paperId, onBack, onUpdated }) {
             loading: false,
           })
         }
-        onClick={confirmDelete}
+        onConfirm={confirmDelete}
       />
     </div>
   );
