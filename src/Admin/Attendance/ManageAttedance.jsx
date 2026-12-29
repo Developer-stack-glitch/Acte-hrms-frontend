@@ -1575,10 +1575,10 @@ function AttendanceDetailModal({ detail, onClose, getStatusForDay, userRole }) {
                                         <span className="text-[13px] font-black text-fuchsia-700 tabular-nums">{record.early_penalty}</span>
                                     </div>
                                 )}
-                                {record.working_day_value !== undefined && parseFloat(record.working_day_value) < 1 && (
-                                    <div className="flex items-center mb-3 justify-between p-3 rounded-[10px] border border-orange-200 bg-orange-50">
+                                {record.working_day_value !== undefined && record.working_day_value !== null && (
+                                    <div className={`flex items-center mb-3 justify-between p-3 rounded-[10px] border ${parseFloat(record.working_day_value) < 1 ? 'border-orange-200 bg-orange-50' : 'border-emerald-200 bg-emerald-50'}`}>
                                         <span className="text-[13px] font-semibold text-gray-600">Working Day Value</span>
-                                        <span className="text-[13px] font-semibold text-orange-700 tabular-nums">{record.working_day_value}</span>
+                                        <span className={`text-[13px] font-semibold tabular-nums ${parseFloat(record.working_day_value) < 1 ? 'text-orange-700' : 'text-emerald-700'}`}>{record.working_day_value}</span>
                                     </div>
                                 )}
                             </>
@@ -1594,7 +1594,7 @@ function AttendanceDetailModal({ detail, onClose, getStatusForDay, userRole }) {
                         )}
 
                         {/* Leave & Permission Details */}
-                        {(record?.status === 'On Leave' || record?.status === 'Permission' || (record?.permissions && record.permissions.length > 0)) && (
+                        {(record?.status === 'On Leave' || record?.status === 'Permission' || Boolean(record?.is_half_day) || (record?.permissions && record.permissions.length > 0)) && (
                             <div className={`p-4 rounded-xl border ${(record.status === 'Permission' || (record.permissions && record.permissions.length > 0)) ? 'bg-blue-50 border-blue-100' : 'bg-sky-50 border-sky-100'}`}>
                                 <div className="flex items-center gap-3 mb-3">
                                     <div className={`p-2.5 rounded-xl ${(record.status === 'Permission' || (record.permissions && record.permissions.length > 0)) ? 'bg-blue-500 text-white' : 'bg-sky-500 text-white'}`}>
