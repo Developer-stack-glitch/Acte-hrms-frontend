@@ -76,9 +76,20 @@ export default function AttemptEvaluationDrawer({
     if (!data?.attempt) return;
     setAutoEvaluating(true);
     try {
-      const res = await autoEvaluateTestAttempt(attemptId, { save: false });
+      const loginDetails = JSON.parse(
+        localStorage.getItem("loginUserDetails") || "{}",
+      );
+      const res = await autoEvaluateTestAttempt(attemptId, {
+        save: true,
+        evaluated_by: loginDetails?.user_id || null,
+        evaluated_by_name: loginDetails?.user_name || "Auto Evaluator",
+      });
       const result = res?.data?.data;
       const evals = result?.evaluations || [];
+
+      if (result?.details) {
+        setData(result.details);
+      }
 
       const nextScores = { ...writtenScores };
       const nextDetails = {};
@@ -99,8 +110,9 @@ export default function AttemptEvaluationDrawer({
       if (result?.auto_evaluated_count > 0) {
         CommonMessage(
           "success",
-          `Auto-evaluated ${result.auto_evaluated_count} of ${result.total_written} written answer(s). Review marks and click 'Save Evaluation'.`,
+          `Auto-evaluated & saved ${result.auto_evaluated_count} of ${result.total_written} written answer(s)!`,
         );
+        onEvaluated && onEvaluated();
       } else {
         CommonMessage(
           "warning",
@@ -192,6 +204,40 @@ export default function AttemptEvaluationDrawer({
     return `${mins}m ${rem}s`;
   };
 
+  const getKeywordMatchInfo = (q) => {
+    if (readOnly) return null;
+    const live = autoEvalDetails[q.id];
+    if (live?.auto_evaluated) return live;
+
+    const comment = String(q.evaluator_comment || "").trim();
+    const headerMatch = comment.match(
+      /^Auto-evaluated:\s*(\d+)\/(\d+)\s*keywords?\s*matched\s*\((\d+)%\)\.?/i,
+    );
+    if (!headerMatch) return null;
+
+    const matchedMatch = comment.match(/Matched:\s*([^.]+)\.?/i);
+    const missingMatch = comment.match(/Missing:\s*([^.]+)\.?/i);
+
+    const parseList = (raw) =>
+      raw
+        ? raw
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+
+    return {
+      auto_evaluated: true,
+      matched_keywords: parseList(matchedMatch?.[1]),
+      missing_keywords: parseList(missingMatch?.[1]),
+      matched_count: Number(headerMatch[1]),
+      total_keywords: Number(headerMatch[2]),
+      match_percentage: Number(headerMatch[3]),
+      marks_awarded: Number(q.marks_awarded || 0),
+      max_marks: Number(q.marks || 0),
+    };
+  };
+
   return (
     <Drawer
       title={
@@ -237,139 +283,267 @@ export default function AttemptEvaluationDrawer({
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {/* Participant & Score Header */}
-          <div
-            style={{
-              background: "linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%)",
-              border: "1px solid #bfdbfe",
-              borderRadius: 14,
-              padding: 18,
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: 12,
-                marginBottom: 12,
-              }}
-            >
-              <div>
+          {(() => {
+            const fmtNum = (val) => {
+              const n = Number(val || 0);
+              return Number.isInteger(n)
+                ? String(n)
+                : n.toFixed(1).replace(/\.0$/, "");
+            };
+            const obtained = Number(attempt.obtained_marks || 0);
+            const total = Number(attempt.total_marks || 0);
+            const pct = Math.min(100, Math.max(0, Number(attempt.percentage || 0)));
+            const isPass = attempt.result_status === "pass";
+            const isFail = attempt.result_status === "fail";
+            const accentColor = isPass
+              ? "#10b981"
+              : isFail
+                ? "#e11d48"
+                : "#f59e0b";
+            const tabCount = Number(attempt.tab_switch_count || 0);
+
+            const displayName =
+              attempt.participant_type === "crm_user" && attempt.crm_view_user_id
+                ? `${attempt.crm_view_user_id} - ${attempt.crm_user_name || attempt.participant_name}`
+                : attempt.participant_name;
+
+            const statLabelStyle = {
+              fontSize: 11.5,
+              color: "#64748b",
+              fontWeight: 500,
+              marginTop: 4,
+              whiteSpace: "nowrap",
+            };
+
+            const statValueStyle = {
+              fontSize: 18,
+              fontWeight: 700,
+              color: "#0f172a",
+              lineHeight: 1.2,
+              whiteSpace: "nowrap",
+            };
+
+            const statSubStyle = {
+              fontSize: 12.5,
+              fontWeight: 500,
+              color: "#94a3b8",
+            };
+
+            const dividerStyle = {
+              borderLeft: "1px solid #e2e8f0",
+              paddingLeft: 18,
+            };
+
+            return (
+              <div
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  borderTop: `3px solid ${accentColor}`,
+                  borderRadius: 12,
+                  padding: "18px 20px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 16,
+                  boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+                }}
+              >
+                {/* Top row: identity & status */}
                 <div
                   style={{
                     display: "flex",
-                    alignItems: "center",
-                    gap: 8,
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
                     flexWrap: "wrap",
+                    gap: 12,
                   }}
                 >
-                  <FiUser color="#1d4ed8" />
-                  <span
-                    style={{ fontSize: 16, fontWeight: 700, color: "#0f172a" }}
-                  >
-                    {attempt.participant_type === "crm_user" &&
-                      attempt.crm_view_user_id
-                      ? `${attempt.crm_view_user_id} - ${attempt.crm_user_name || attempt.participant_name}`
-                      : attempt.participant_name}
-                  </span>
-                  <span
-                    className={`ot-badge ${attempt.participant_type === "crm_user"
-                      ? "ot-badge-teal"
-                      : "ot-badge-violet"
-                      }`}
-                  >
-                    <span className="ot-badge-dot" />
-                    {attempt.participant_type === "crm_user"
-                      ? "CRM User"
-                      : "Interview Candidate"}
-                  </span>
-                  {attempt.branch_name && (
-                    <span className="ot-badge ot-badge-slate">
-                      {attempt.branch_name}
-                    </span>
-                  )}
-                  {attempt.applied_position && (
-                    <span className="ot-badge ot-badge-sky">
-                      {attempt.applied_position}
-                    </span>
-                  )}
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <FiUser size={16} color="#2563eb" />
+                      <span
+                        style={{
+                          fontSize: 16.5,
+                          fontWeight: 700,
+                          color: "#0f172a",
+                        }}
+                      >
+                        {displayName}
+                      </span>
+                      <span
+                        className={`ot-badge ${
+                          attempt.participant_type === "crm_user"
+                            ? "ot-badge-teal"
+                            : "ot-badge-violet"
+                        }`}
+                      >
+                        {attempt.participant_type === "crm_user"
+                          ? "CRM User"
+                          : "Candidate"}
+                      </span>
+                      {attempt.branch_name && (
+                        <span className="ot-badge ot-badge-slate">
+                          {attempt.branch_name}
+                        </span>
+                      )}
+                      {attempt.applied_position && (
+                        <span className="ot-badge ot-badge-sky">
+                          {attempt.applied_position}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      style={{ fontSize: 12.5, color: "#64748b", marginTop: 5 }}
+                    >
+                      {attempt.participant_phone && (
+                        <>
+                          {attempt.participant_phone}
+                          <span style={{ margin: "0 6px", color: "#cbd5e1" }}>
+                            •
+                          </span>
+                        </>
+                      )}
+                      <span style={{ color: "#334155", fontWeight: 500 }}>
+                        {attempt.paper_title}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    {isPass ? (
+                      <span
+                        className="ot-badge ot-badge-emerald"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          padding: "5px 12px",
+                        }}
+                      >
+                        PASSED • {fmtNum(pct)}%
+                      </span>
+                    ) : isFail ? (
+                      <span
+                        className="ot-badge ot-badge-rose"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          padding: "5px 12px",
+                        }}
+                      >
+                        FAILED • {fmtNum(pct)}%
+                      </span>
+                    ) : (
+                      <span
+                        className="ot-badge ot-badge-amber"
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          padding: "5px 12px",
+                        }}
+                      >
+                        PENDING REVIEW
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div style={{ fontSize: 12.5, color: "#4b5563", marginTop: 4 }}>
-                  {attempt.participant_phone &&
-                    `${attempt.participant_phone} • `}
-                  Paper: <b>{attempt.paper_title}</b>
+
+                {/* Progress bar */}
+                <div
+                  style={{
+                    width: "100%",
+                    height: 6,
+                    background: "#f1f5f9",
+                    borderRadius: 999,
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${pct}%`,
+                      height: "100%",
+                      background: accentColor,
+                      borderRadius: 999,
+                      transition: "width 0.3s ease",
+                    }}
+                  />
+                </div>
+
+                {/* Single clean divider-separated stats strip */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1.1fr 0.85fr 0.95fr 1.15fr 1.15fr",
+                    gap: 12,
+                    alignItems: "center",
+                    paddingTop: 2,
+                  }}
+                >
+                  <div>
+                    <div style={statValueStyle}>
+                      {fmtNum(obtained)}{" "}
+                      <span style={statSubStyle}>/ {fmtNum(total)}</span>
+                    </div>
+                    <div style={statLabelStyle}>Total Score</div>
+                  </div>
+
+                  <div style={dividerStyle}>
+                    <div style={{ ...statValueStyle, color: "#0369a1" }}>
+                      {fmtNum(attempt.mcq_score)}
+                    </div>
+                    <div style={statLabelStyle}>MCQ Marks</div>
+                  </div>
+
+                  <div style={dividerStyle}>
+                    <div style={{ ...statValueStyle, color: "#6d28d9" }}>
+                      {fmtNum(attempt.written_score)}
+                    </div>
+                    <div style={statLabelStyle}>Written Marks</div>
+                  </div>
+
+                  <div style={dividerStyle}>
+                    <div style={statValueStyle}>
+                      <span style={{ color: "#15803d" }}>{answeredCount}</span>{" "}
+                      <span style={statSubStyle}>/ {totalQuestions}</span>
+                    </div>
+                    <div style={statLabelStyle}>
+                      Answered
+                      {unansweredCount > 0 && (
+                        <span style={{ color: "#d97706", marginLeft: 5 }}>
+                          ({unansweredCount} skipped)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={dividerStyle}>
+                    <div style={statValueStyle}>
+                      {formatTime(getResolvedDurationSeconds())}
+                      {attempt.duration_minutes ? (
+                        <span style={{ ...statSubStyle, marginLeft: 4 }}>
+                          / {attempt.duration_minutes}m
+                        </span>
+                      ) : null}
+                    </div>
+                    <div
+                      style={{
+                        ...statLabelStyle,
+                        color: tabCount > 0 ? "#dc2626" : "#64748b",
+                      }}
+                    >
+                      Duration • {tabCount} switch{tabCount === 1 ? "" : "es"}
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              <div style={{ textAlign: "right" }}>
-                {attempt.result_status === "pass" ? (
-                  <span
-                    className="ot-badge ot-badge-emerald"
-                    style={{ fontSize: 12.5, padding: "4px 12px" }}
-                  >
-                    <span className="ot-badge-dot" />
-                    PASSED ({attempt.percentage}%)
-                  </span>
-                ) : attempt.result_status === "fail" ? (
-                  <span
-                    className="ot-badge ot-badge-rose"
-                    style={{ fontSize: 12.5, padding: "4px 12px" }}
-                  >
-                    <span className="ot-badge-dot" />
-                    FAILED ({attempt.percentage}%)
-                  </span>
-                ) : (
-                  <span
-                    className="ot-badge ot-badge-amber"
-                    style={{ fontSize: 12.5, padding: "4px 12px" }}
-                  >
-                    <span className="ot-badge-dot" />
-                    PENDING WRITTEN EVALUATION
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="ot-meta-pills">
-              <span className="ot-meta-pill">
-                Total Score:{" "}
-                <b>
-                  {attempt.obtained_marks} / {attempt.total_marks}
-                </b>
-              </span>
-              <span className="ot-meta-pill">
-                MCQ Score: <b>{attempt.mcq_score}</b>
-              </span>
-              <span className="ot-meta-pill">
-                Written Score: <b>{attempt.written_score}</b>
-              </span>
-              <span className="ot-meta-pill">
-                <FiCheckCircle color="#16a34a" /> Answered:{" "}
-                <b>
-                  {answeredCount} / {totalQuestions}
-                </b>
-              </span>
-              <span className="ot-meta-pill">
-                <FiXCircle
-                  color={unansweredCount > 0 ? "#d97706" : "#6b7280"}
-                />{" "}
-                Unanswered: <b>{unansweredCount}</b>
-              </span>
-              <span className="ot-meta-pill">
-                <FiClock color="#1d4ed8" /> Duration:{" "}
-                <b>{formatTime(getResolvedDurationSeconds())}</b>
-                {attempt.duration_minutes
-                  ? ` / ${attempt.duration_minutes}m`
-                  : ""}
-              </span>
-              <span className="ot-meta-pill">
-                <FiAlertTriangle
-                  color={attempt.tab_switch_count > 0 ? "#dc2626" : "#6b7280"}
-                />{" "}
-                Tab Switches: <b>{attempt.tab_switch_count}</b>
-              </span>
-            </div>
-          </div>
+            );
+          })()}
 
           {attempt.status === "auto_submitted" &&
             Number(attempt.tab_switch_count) >= 3 && (
@@ -581,94 +755,95 @@ export default function AttemptEvaluationDrawer({
                           </div>
                         )}
 
-                      {autoEvalDetails[q.id]?.auto_evaluated && !readOnly && (
-                        <div
-                          style={{
-                            background: "#f8fafc",
-                            border: "1px solid #cbd5e1",
-                            borderRadius: 8,
-                            padding: "10px 12px",
-                            fontSize: 12,
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 6,
-                          }}
-                        >
+                      {(() => {
+                        const kwInfo = getKeywordMatchInfo(q);
+                        if (!kwInfo) return null;
+                        const matchedCount =
+                          typeof kwInfo.matched_count === "number"
+                            ? kwInfo.matched_count
+                            : kwInfo.matched_keywords.length;
+                        return (
                           <div
                             style={{
+                              background: "#f8fafc",
+                              border: "1px solid #cbd5e1",
+                              borderRadius: 8,
+                              padding: "10px 12px",
+                              fontSize: 12,
                               display: "flex",
-                              alignItems: "center",
-                              gap: 8,
-                              flexWrap: "wrap",
+                              flexDirection: "column",
+                              gap: 6,
                             }}
                           >
-                            <b style={{ color: "#0f172a" }}>
-                              Keyword Match:{" "}
-                              {autoEvalDetails[q.id].matched_keywords.length}/
-                              {autoEvalDetails[q.id].total_keywords} (
-                              {autoEvalDetails[q.id].match_percentage}%)
-                            </b>
-                            <span className="ot-badge ot-badge-indigo">
-                              Suggested: {autoEvalDetails[q.id].marks_awarded} /{" "}
-                              {autoEvalDetails[q.id].max_marks} marks
-                            </span>
-                          </div>
-                          {autoEvalDetails[q.id].matched_keywords.length >
-                            0 && (
                             <div
                               style={{
                                 display: "flex",
-                                flexWrap: "wrap",
-                                gap: 6,
                                 alignItems: "center",
+                                gap: 8,
+                                flexWrap: "wrap",
                               }}
                             >
-                              <span
-                                style={{ color: "#15803d", fontWeight: 600 }}
-                              >
-                                Matched:
+                              <b style={{ color: "#0f172a" }}>
+                                Keyword Match: {matchedCount}/
+                                {kwInfo.total_keywords} (
+                                {kwInfo.match_percentage}%)
+                              </b>
+                              <span className="ot-badge ot-badge-indigo">
+                                Score: {kwInfo.marks_awarded} /{" "}
+                                {kwInfo.max_marks} marks
                               </span>
-                              {autoEvalDetails[q.id].matched_keywords.map(
-                                (kw, idx) => (
+                            </div>
+                            {kwInfo.matched_keywords.length > 0 && (
+                              <div
+                                style={{
+                                  display: "flex",
+                                  flexWrap: "wrap",
+                                  gap: 6,
+                                  alignItems: "center",
+                                }}
+                              >
+                                <span
+                                  style={{ color: "#15803d", fontWeight: 600 }}
+                                >
+                                  Matched:
+                                </span>
+                                {kwInfo.matched_keywords.map((kw, idx) => (
                                   <span
                                     key={`m-${idx}`}
                                     className="ot-badge ot-badge-emerald"
                                   >
                                     {kw}
                                   </span>
-                                ),
-                              )}
-                            </div>
-                          )}
-                          {autoEvalDetails[q.id].missing_keywords.length >
-                            0 && (
-                            <div
-                              style={{
-                                display: "flex",
-                                flexWrap: "wrap",
-                                gap: 6,
-                                alignItems: "center",
-                              }}
-                            >
-                              <span
-                                style={{ color: "#b91c1c", fontWeight: 600 }}
+                                ))}
+                              </div>
+                            )}
+                            {kwInfo.missing_keywords.length > 0 && (
+                              <div
+                                style={{
+                                  display: "flex",
+                                  flexWrap: "wrap",
+                                  gap: 6,
+                                  alignItems: "center",
+                                }}
                               >
-                                Missing:
-                              </span>
-                              {autoEvalDetails[q.id].missing_keywords.map(
-                                (kw, idx) => (
+                                <span
+                                  style={{ color: "#b91c1c", fontWeight: 600 }}
+                                >
+                                  Missing:
+                                </span>
+                                {kwInfo.missing_keywords.map((kw, idx) => (
                                   <span
                                     key={`x-${idx}`}
                                     className="ot-badge ot-badge-rose"
                                   >
                                     {kw}
                                   </span>
-                                ),
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {readOnly ? (
                         <div
@@ -690,11 +865,14 @@ export default function AttemptEvaluationDrawer({
                               ? `${q.marks_awarded} / ${q.marks}`
                               : "Pending Evaluation"}
                           </span>
-                          {q.evaluator_comment && (
-                            <span>
-                              <b>Feedback:</b> {q.evaluator_comment}
-                            </span>
-                          )}
+                          {q.evaluator_comment &&
+                            !/^Auto-evaluated:/i.test(
+                              String(q.evaluator_comment).trim(),
+                            ) && (
+                              <span>
+                                <b>Feedback:</b> {q.evaluator_comment}
+                              </span>
+                            )}
                         </div>
                       ) : (
                         <div

@@ -11,7 +11,8 @@ import {
     X
 } from 'lucide-react';
 import DataTable from '../../Common/DataTable';
-import { getLeavesApi, updateLeaveApi, deleteLeaveApi, API_URL } from '../../Action/api';
+import CommonSelect from '../../Common/CommonSelect';
+import { getLeavesApi, getPendingLeaveManagersApi, updateLeaveApi, deleteLeaveApi, API_URL } from '../../Action/api';
 import toast from 'react-hot-toast';
 import ConfirmationModal from '../../Common/ConfirmationModal';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -317,6 +318,8 @@ export default function LeaveList() {
     const [approvedTotal, setApprovedTotal] = useState(0);
     const [rejectedTotal, setRejectedTotal] = useState(0);
     const [pendingTotal, setPendingTotal] = useState(0);
+    const [pendingManagers, setPendingManagers] = useState([]);
+    const [selectedManagerId, setSelectedManagerId] = useState(() => localStorage.getItem('leavelist_managerFilter') || '');
     const { leaveRefreshKey } = useNotifications();
 
     const userInfo = React.useMemo(() => JSON.parse((localStorage.getItem('userInfo') || sessionStorage.getItem('userInfo')) || '{}'), []);
@@ -356,6 +359,20 @@ export default function LeaveList() {
         localStorage.setItem('leavelist_endDate', endDate);
     }, [endDate]);
 
+    useEffect(() => {
+        localStorage.setItem('leavelist_managerFilter', selectedManagerId);
+    }, [selectedManagerId]);
+
+    const fetchPendingManagers = async () => {
+        if (!isAdmin) return;
+        try {
+            const res = await getPendingLeaveManagersApi();
+            setPendingManagers(res.data?.managers || []);
+        } catch (error) {
+            console.error('Error fetching pending managers:', error);
+        }
+    };
+
     const fetchLeaves = async () => {
         setLoading(true);
         try {
@@ -366,8 +383,9 @@ export default function LeaveList() {
                 status: statusFilter,
                 startDate,
                 endDate,
-                ...(isAdmin ? {} :
-                    { 
+                ...(isAdmin
+                    ? (selectedManagerId ? { pending_manager_id: selectedManagerId } : {})
+                    : { 
                         reporting_manager: userId, 
                         personal_user_id: userId,
                         team_lead_id: userInfo.team_lead === 'yes' ? userId : null 
@@ -397,17 +415,22 @@ export default function LeaveList() {
     }, [searchTerm]);
 
     useEffect(() => {
+        fetchPendingManagers();
+    }, [leaveRefreshKey, isAdmin]);
+
+    useEffect(() => {
         fetchLeaves();
-    }, [page, pageSize, debouncedSearch, statusFilter, startDate, endDate, leaveRefreshKey]);
+    }, [page, pageSize, debouncedSearch, statusFilter, startDate, endDate, selectedManagerId, leaveRefreshKey]);
 
     // Reset page on filter/search change
     useEffect(() => {
         setPage(1);
-    }, [debouncedSearch, statusFilter, startDate, endDate]);
+    }, [debouncedSearch, statusFilter, startDate, endDate, selectedManagerId]);
 
     const handleReset = () => {
         setSearchTerm('');
         setStatusFilter('All');
+        setSelectedManagerId('');
         setStartDate(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
         setEndDate(format(endOfMonth(new Date()), 'yyyy-MM-dd'));
         setPage(1);
@@ -421,6 +444,7 @@ export default function LeaveList() {
             setRejectModalOpen(false);
             setSelectedLeave(null);
             fetchLeaves();
+            fetchPendingManagers();
         } catch (error) {
             console.error('Error updating leave status:', error);
             toast.error('Failed to update status');
@@ -786,29 +810,61 @@ export default function LeaveList() {
                 </div>
             </div>
 
-            <div className="px-6 py-4 bg-gray-50/50 border-b border-gray-100 flex items-center gap-4 overflow-x-auto no-scrollbar">
-                {[
-                    { label: 'All Status', value: 'All', color: 'text-gray-500', activeClass: 'border-slate-300 bg-white' },
-                    { label: 'Approved', value: 'Approved', color: 'text-green-600', activeClass: 'border-green-300 bg-green-50' },
-                    { label: 'Rejected', value: 'Rejected', color: 'text-red-500', activeClass: 'border-red-300 bg-red-50' },
-                    { label: 'Pending', value: 'Pending', color: 'text-orange-500', activeClass: 'border-orange-300 bg-orange-50' }
-                ].map((item) => (
-                    <button
-                        key={item.value}
-                        onClick={() => setStatusFilter(item.value)}
-                        className={`flex items-center gap-3 px-5 py-2.5 bg-white rounded-xl border transition-all duration-200 min-w-fit active:scale-[0.98] ${statusFilter === item.value
-                            ? `${item.activeClass}`
-                            : 'border-gray-200'
-                            }`}
-                    >
-                        <span className={`text-[13.5px] font-semibold ${statusFilter === item.value ? 'text-gray-900' : 'text-gray-600'}`}>
-                            {item.label}
+            <div className="px-6 py-4 bg-gray-50/50 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-4 overflow-x-auto no-scrollbar">
+                    {[
+                        { label: 'All Status', value: 'All', color: 'text-gray-500', activeClass: 'border-slate-300 bg-white' },
+                        { label: 'Approved', value: 'Approved', color: 'text-green-600', activeClass: 'border-green-300 bg-green-50' },
+                        { label: 'Rejected', value: 'Rejected', color: 'text-red-500', activeClass: 'border-red-300 bg-red-50' },
+                        { label: 'Pending', value: 'Pending', color: 'text-orange-500', activeClass: 'border-orange-300 bg-orange-50' }
+                    ].map((item) => (
+                        <button
+                            key={item.value}
+                            onClick={() => setStatusFilter(item.value)}
+                            className={`flex items-center gap-3 px-5 py-2.5 bg-white rounded-xl border transition-all duration-200 min-w-fit active:scale-[0.98] ${statusFilter === item.value
+                                ? `${item.activeClass}`
+                                : 'border-gray-200'
+                                }`}
+                        >
+                            <span className={`text-[13.5px] font-semibold ${statusFilter === item.value ? 'text-gray-900' : 'text-gray-600'}`}>
+                                {item.label}
+                            </span>
+                            <span className={`text-[14px] font-semibold ${item.color}`}>
+                                {counts[item.value]}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+
+                {isAdmin && (
+                    <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[12.5px] font-semibold text-gray-500 whitespace-nowrap">
+                            Pending Manager:
                         </span>
-                        <span className={`text-[14px] font-semibold ${item.color}`}>
-                            {counts[item.value]}
-                        </span>
-                    </button>
-                ))}
+                        <CommonSelect
+                            value={selectedManagerId}
+                            onChange={(e) => {
+                                const val = e.target.value || '';
+                                setSelectedManagerId(val);
+                                if (val) {
+                                    setStatusFilter('Pending');
+                                }
+                            }}
+                            options={[
+                                { value: '', label: 'All Managers' },
+                                ...pendingManagers.map((m) => ({
+                                    value: String(m.id),
+                                    label: `${m.employee_name} (${m.pending_count} pending)`
+                                }))
+                            ]}
+                            placeholder="Filter by Manager..."
+                            searchable={true}
+                            searchPlaceholder="Search manager..."
+                            align="right"
+                            className="!py-2 !px-3.5 !text-[12.5px] min-w-[210px]"
+                        />
+                    </div>
+                )}
             </div>
 
             <div className="flex-1">

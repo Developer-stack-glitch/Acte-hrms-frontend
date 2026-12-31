@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
     Plus, Users, UserCheck, Clock, AlertCircle, CalendarClock,
     LogOut, Calendar, TrendingUp, CheckCircle2, Search, Filter,
@@ -145,7 +145,7 @@ export default function Dashboard() {
     const [empReimbursements, setEmpReimbursements] = useState([]);
     const [regCounts, setRegCounts] = useState({ Requested: 0, Pending: 0, Approved: 0, Rejected: 0 });
     const navigate = useNavigate();
-    const { attendanceRefreshKey } = useNotifications();
+    const { attendanceRefreshKey, socket } = useNotifications();
 
     // Filter & Date Range States
     const [fromDate, setFromDate] = useState(format(new Date(), 'yyyy-MM-dd'));
@@ -414,11 +414,11 @@ export default function Dashboard() {
         };
     }, [milestones]);
 
-    // Trigger Celebration Confetti
+    // Trigger Celebration Confetti (only for the birthday / occasion person)
     const triggerConfetti = () => {
         const duration = 5 * 1000;
         const animationEnd = Date.now() + duration;
-        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999 };
 
         function randomInRange(min, max) {
             return Math.random() * (max - min) + min;
@@ -434,12 +434,43 @@ export default function Dashboard() {
         }, 250);
     };
 
+    const todayCelebrations = useMemo(() => {
+        return [...upcomingEvents.birthdays, ...upcomingEvents.anniversaries].filter(e => e.isToday);
+    }, [upcomingEvents]);
+
+    // Auto-show pop blast ONLY if the logged-in user is today's birthday/occasion person
+    const hasPlayedOwnBlastRef = useRef(false);
     useEffect(() => {
-        const hasTodayEvents = [...upcomingEvents.birthdays, ...upcomingEvents.anniversaries].some(e => e.isToday);
-        if (hasTodayEvents) {
+        if (hasPlayedOwnBlastRef.current || !todayCelebrations.length || !userId) return;
+        const isMyCelebration = todayCelebrations.some(e => String(e.id || e._id) === String(userId));
+        if (isMyCelebration) {
+            hasPlayedOwnBlastRef.current = true;
             triggerConfetti();
         }
-    }, [upcomingEvents]);
+    }, [todayCelebrations, userId]);
+
+    // When clicking "Celebrate Together", send the pop blast ONLY to the birthday/occasion person(s)
+    const handleCelebrateTogether = () => {
+        const recipientIds = [...new Set(
+            todayCelebrations
+                .map(e => e.id || e._id)
+                .filter(Boolean)
+                .map(String)
+        )];
+        if (!recipientIds.length) return;
+
+        const senderName = userInfo.employee_name || userInfo.name || 'A colleague';
+        const recipientNames = [...new Set(todayCelebrations.map(e => e.employee_name).filter(Boolean))].join(', ');
+
+        if (socket && socket.connected) {
+            socket.emit('celebrate_event', { recipientIds, senderName });
+            toast.success(`Sent celebration wishes to ${recipientNames}! 🎉`);
+        } else if (recipientIds.includes(String(userId))) {
+            triggerConfetti();
+        } else {
+            toast.success(`Sent celebration wishes to ${recipientNames}! 🎉`);
+        }
+    };
 
 
     // Trend Data for Area Chart
@@ -765,7 +796,7 @@ export default function Dashboard() {
                                     </div>
                                 </div>
                                 <button
-                                    onClick={triggerConfetti}
+                                    onClick={handleCelebrateTogether}
                                     className="shrink-0 px-6 py-2 bg-gray-900 text-white rounded-full font-semibold text-xs uppercase tracking-widest hover:bg-orange-600 transition-all shadow-lg active:scale-95 flex items-center gap-3 group"
                                 >
                                     Celebrate Together

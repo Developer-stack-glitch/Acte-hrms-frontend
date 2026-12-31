@@ -393,7 +393,17 @@ export default function ManageLeavesContent({ onViewAll }) {
                                                     {leave.employee_name.charAt(0)}
                                                 </div>
                                                 <div>
-                                                    <h4 className="font-semibold text-sm text-gray-900 group-hover:text-primary transition-colors">{leave.employee_name}</h4>
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <h4 className="font-semibold text-sm text-gray-900 group-hover:text-primary transition-colors">{leave.employee_name}</h4>
+                                                        {leave.reporting_manager_name && (
+                                                            <span
+                                                                title={`Reporting Manager: ${leave.reporting_manager_name}`}
+                                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 text-[11px] font-medium whitespace-nowrap"
+                                                            >
+                                                                RM: {leave.reporting_manager_name}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-[12px] text-gray-500 font-medium">
                                                             {leave.leave_type} • {

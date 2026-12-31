@@ -28,16 +28,18 @@ export default function CommonSelect({
     searchable = true,
     searchPlaceholder = 'Search...',
     isClearable = false,
+    placement = 'auto', // 'auto' | 'top' | 'bottom'
     ...props
 }) {
     const isMultiple = multiple || isMulti;
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [dropdownAlign, setDropdownAlign] = useState(align);
+    const [openUp, setOpenUp] = useState(placement === 'top');
     const containerRef = useRef(null);
     const searchInputRef = useRef(null);
 
-    // Dynamic viewport-aware dropdown alignment
+    // Dynamic viewport-aware dropdown alignment & direction
     useEffect(() => {
         if (isOpen && containerRef.current) {
             const rect = containerRef.current.getBoundingClientRect();
@@ -46,8 +48,17 @@ export default function CommonSelect({
             } else {
                 setDropdownAlign('left');
             }
+            if (placement === 'top') {
+                setOpenUp(true);
+            } else if (placement === 'bottom') {
+                setOpenUp(false);
+            } else {
+                const spaceBelow = window.innerHeight - rect.bottom;
+                const spaceAbove = rect.top;
+                setOpenUp(spaceBelow < 220 && spaceAbove > spaceBelow);
+            }
         }
-    }, [isOpen, align]);
+    }, [isOpen, align, placement]);
 
     // Normalize options into { value, label, icon } format
     const normalizedOptions = useMemo(() => {
@@ -197,7 +208,7 @@ export default function CommonSelect({
     const triggerBaseStyles = variant === 'form'
         ? `w-full h-11 px-4 bg-white border rounded-[12px] text-[14px] font-medium justify-between ${isOpen ? 'border-primary ring-4 ring-primary/5 shadow-xs' : 'border-gray-200 hover:border-gray-300'
         }`
-        : `px-4 py-2 bg-white rounded-full border text-[13px] font-semibold justify-between gap-2 shadow-2xs ${isOpen ? 'border-primary ring-2 ring-primary/10 shadow-xs' : 'border-gray-200 hover:border-gray-300'
+        : `px-4 py-2 bg-white rounded-full border text-[13px] font-semibold justify-between gap-2 ${isOpen ? 'border-primary ring-2 ring-primary/10 shadow-xs' : 'border-gray-200 hover:border-gray-300'
         }`;
 
     return (
@@ -254,12 +265,12 @@ export default function CommonSelect({
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
-                        initial={{ opacity: 0, y: 4, scale: 0.98 }}
+                        initial={{ opacity: 0, y: openUp ? 4 : -4, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                        exit={{ opacity: 0, y: openUp ? 4 : -4, scale: 0.98 }}
                         transition={{ duration: 0.15, ease: 'easeOut' }}
-                        className={`absolute z-[100] top-full mt-1.5 ${variant === 'form' ? 'w-full min-w-[240px]' : 'min-w-[170px] w-max max-w-[260px]'
-                            } bg-white rounded-2xl border border-gray-100 shadow-xl shadow-slate-900/10 overflow-hidden transform-gpu ${dropdownAlign === 'right' ? 'right-0' : 'left-0'
+                        className={`absolute z-[100] ${openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${variant === 'form' ? 'w-full min-w-[240px]' : 'min-w-[140px] w-max max-w-[260px]'
+                            } bg-white rounded-xl border border-gray-200 shadow-lg shadow-slate-900/10 overflow-hidden transform-gpu ${dropdownAlign === 'right' ? 'right-0' : 'left-0'
                             } ${dropdownClassName}`}
                         role="listbox"
                     >

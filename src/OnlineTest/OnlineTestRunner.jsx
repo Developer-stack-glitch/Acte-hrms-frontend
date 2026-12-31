@@ -757,181 +757,344 @@ export default function OnlineTestRunner({
               />
             )}
 
-            {/* Quick Facts Summary Strip */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
-                gap: 12,
-                marginBottom: 24,
-              }}
-            >
-              {[
-                {
-                  icon: <FiClock />,
-                  label: "Duration",
-                  value: `${paperInfo.duration_minutes} Mins`,
-                },
-                {
-                  icon: <FiLayers />,
-                  label: "Sections",
-                  value: `${paperInfo.sections?.length || 0}`,
-                },
-                {
-                  icon: <FiFileText />,
-                  label: "Questions",
-                  value: `${paperInfo.question_count} (${paperInfo.mcq_count} MCQ · ${paperInfo.written_count} Wr)`,
-                },
-                {
-                  icon: <FiAward />,
-                  label: "Total Marks",
-                  value: `${paperInfo.total_marks}`,
-                },
-                {
-                  icon: <FiCheckCircle />,
-                  label: "Pass Criteria",
-                  value: `${paperInfo.pass_percentage}%`,
-                },
-              ].map((stat, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    background: "#ffffff",
-                    border: "1px solid #e2e8f0",
-                    borderRadius: 12,
-                    padding: "12px 14px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 34,
-                      height: 34,
-                      minWidth: 34,
-                      borderRadius: 9,
-                      background: "#eff6ff",
-                      color: "#1d4ed8",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 16,
-                    }}
-                  >
-                    {stat.icon}
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.04em",
-                        color: "#64748b",
-                      }}
-                    >
-                      {stat.label}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 13.5,
-                        fontWeight: 700,
-                        color: "#0f172a",
-                        marginTop: 1,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      {stat.value}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {/* Quick Facts Summary Strip + Section-wise Structure */}
+            {(() => {
+              const fmtNum = (val) => {
+                const n = Number(val || 0);
+                return Number.isInteger(n)
+                  ? String(n)
+                  : n.toFixed(1).replace(/\.0$/, "");
+              };
+              const totalMarksNum = Number(paperInfo.total_marks || 0);
+              const sectionsList = paperInfo.sections || [];
+              const mcqCount = Number(paperInfo.mcq_count || 0);
+              const writtenCount = Number(paperInfo.written_count || 0);
+              const qBreakdown =
+                mcqCount > 0 && writtenCount > 0
+                  ? `${mcqCount} MCQ · ${writtenCount} Written`
+                  : mcqCount > 0
+                    ? `${mcqCount} MCQ`
+                    : `${writtenCount} Written`;
 
-            {/* Section Breakdown */}
-            <h4
-              style={{
-                fontSize: 14,
-                fontWeight: 600,
+              const dividerCell = {
+                borderLeft: "1px solid #e2e8f0",
+                paddingLeft: 18,
+              };
+              const metricVal = {
+                fontSize: 19,
+                fontWeight: 700,
                 color: "#0f172a",
-                marginBottom: 10,
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <span
-                style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 7,
-                  background: "#eff6ff",
-                  border: "1px solid #dbeafe",
-                  color: "#1d4ed8",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 14,
-                }}
-              >
-                <FiLayers />
-              </span>
-              Section-wise Structure
-            </h4>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: 12,
-                marginBottom: 20,
-              }}
-            >
-              {(paperInfo.sections || []).map((sec, i) => (
-                <div
-                  key={sec.id}
-                  style={{
-                    border: "1px solid #dbeafe",
-                    borderRadius: 12,
-                    padding: "12px 14px",
-                    background: "#ffffff",
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: 11,
-                  }}
-                >
+                lineHeight: 1.2,
+              };
+              const metricLbl = {
+                fontSize: 11.5,
+                color: "#64748b",
+                fontWeight: 500,
+                marginTop: 3,
+              };
+
+              return (
+                <>
+                  {/* Unified Quick Facts Strip */}
                   <div
                     style={{
-                      width: 28,
-                      height: 28,
-                      minWidth: 28,
-                      borderRadius: 8,
-                      background: "linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%)",
-                      color: "#ffffff",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      display: "flex",
+                      background: "#ffffff",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: 12,
+                      padding: "16px 20px",
+                      marginBottom: 22,
+                      display: "grid",
+                      gridTemplateColumns:
+                        "repeat(auto-fit, minmax(120px, 1fr))",
+                      gap: 14,
                       alignItems: "center",
-                      justifyContent: "center",
+                      boxShadow: "0 1px 2px rgba(15, 23, 42, 0.03)",
                     }}
                   >
-                    {i + 1}
+                    <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                      <span
+                        style={{
+                          width: 34,
+                          height: 34,
+                          minWidth: 34,
+                          borderRadius: 8,
+                          background: "#eff6ff",
+                          color: "#2563eb",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 16,
+                        }}
+                      >
+                        <FiClock />
+                      </span>
+                      <div>
+                        <div style={metricVal}>{paperInfo.duration_minutes}m</div>
+                        <div style={metricLbl}>Duration</div>
+                      </div>
+                    </div>
+
+                    <div style={dividerCell}>
+                      <div style={metricVal}>{sectionsList.length}</div>
+                      <div style={metricLbl}>Sections</div>
+                    </div>
+
+                    <div style={dividerCell}>
+                      <div style={metricVal}>
+                        {paperInfo.question_count}
+                      </div>
+                      <div style={metricLbl}>
+                        Questions{" "}
+                        <span style={{ color: "#94a3b8" }}>({qBreakdown})</span>
+                      </div>
+                    </div>
+
+                    <div style={dividerCell}>
+                      <div style={metricVal}>{fmtNum(totalMarksNum)}</div>
+                      <div style={metricLbl}>Total Marks</div>
+                    </div>
+
+                    <div style={dividerCell}>
+                      <div style={{ ...metricVal, color: "#15803d" }}>
+                        {fmtNum(paperInfo.pass_percentage)}%
+                      </div>
+                      <div style={metricLbl}>Pass Criteria</div>
+                    </div>
                   </div>
-                  <div style={{ minWidth: 0 }}>
+
+                  {/* Section-wise Structure Table Card */}
+                  <div
+                    style={{
+                      background: "#ffffff",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: 12,
+                      overflow: "hidden",
+                      marginBottom: 22,
+                      boxShadow: "0 1px 2px rgba(15, 23, 42, 0.03)",
+                    }}
+                  >
                     <div
-                      style={{ fontWeight: 600, fontSize: 13, color: "#0f172a" }}
+                      style={{
+                        padding: "13px 18px",
+                        borderBottom: "1px solid #e2e8f0",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        background: "#f8fafc",
+                      }}
                     >
-                      {sec.title}
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          fontSize: 13.5,
+                          fontWeight: 600,
+                          color: "#0f172a",
+                        }}
+                      >
+                        <FiLayers color="#2563eb" size={15} />
+                        Section-wise Structure
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          color: "#64748b",
+                          fontWeight: 500,
+                        }}
+                      >
+                        {sectionsList.length}{" "}
+                        {sectionsList.length === 1 ? "section" : "sections"}
+                      </span>
                     </div>
-                    <div style={{ fontSize: 12, color: "#64748b", marginTop: 3 }}>
-                      {sec.question_count} Questions • {sec.section_marks} Marks
+
+                    <div style={{ width: "100%", overflowX: "auto" }}>
+                      <table
+                        style={{
+                          width: "100%",
+                          borderCollapse: "collapse",
+                          fontSize: 13,
+                        }}
+                      >
+                        <thead>
+                          <tr
+                            style={{
+                              borderBottom: "1px solid #f1f5f9",
+                              textAlign: "left",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              textTransform: "uppercase",
+                              letterSpacing: "0.04em",
+                              color: "#64748b",
+                            }}
+                          >
+                            <th style={{ padding: "9px 12px 9px 18px", width: 48 }}>
+                              #
+                            </th>
+                            <th style={{ padding: "9px 12px" }}>Section</th>
+                            <th
+                              style={{
+                                padding: "9px 12px",
+                                textAlign: "right",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              Questions
+                            </th>
+                            <th
+                              style={{
+                                padding: "9px 12px",
+                                textAlign: "right",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              Marks
+                            </th>
+                            <th
+                              style={{
+                                padding: "9px 18px 9px 12px",
+                                textAlign: "right",
+                                width: 130,
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              Weightage
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sectionsList.map((sec, i) => {
+                            const qCount = Number(sec.question_count || 0);
+                            const secMarks = Number(sec.section_marks || 0);
+                            const weight =
+                              totalMarksNum > 0
+                                ? Math.round((secMarks / totalMarksNum) * 100)
+                                : 0;
+                            const isLast = i === sectionsList.length - 1;
+                            return (
+                              <tr
+                                key={sec.id}
+                                style={{
+                                  borderBottom: isLast
+                                    ? "none"
+                                    : "1px solid #f1f5f9",
+                                }}
+                              >
+                                <td
+                                  style={{
+                                    padding: "11px 12px 11px 18px",
+                                    verticalAlign: "middle",
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      width: 24,
+                                      height: 24,
+                                      borderRadius: 6,
+                                      background: "#eff6ff",
+                                      color: "#1d4ed8",
+                                      fontSize: 11.5,
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    {String(i + 1).padStart(2, "0")}
+                                  </span>
+                                </td>
+                                <td
+                                  style={{
+                                    padding: "11px 12px",
+                                    fontWeight: 600,
+                                    color: "#0f172a",
+                                    verticalAlign: "middle",
+                                  }}
+                                >
+                                  {sec.title}
+                                </td>
+                                <td
+                                  style={{
+                                    padding: "11px 12px",
+                                    textAlign: "right",
+                                    color: "#475569",
+                                    whiteSpace: "nowrap",
+                                    verticalAlign: "middle",
+                                  }}
+                                >
+                                  <b style={{ color: "#0f172a" }}>{qCount}</b>{" "}
+                                  {qCount === 1 ? "Question" : "Questions"}
+                                </td>
+                                <td
+                                  style={{
+                                    padding: "11px 12px",
+                                    textAlign: "right",
+                                    color: "#475569",
+                                    whiteSpace: "nowrap",
+                                    verticalAlign: "middle",
+                                  }}
+                                >
+                                  <b style={{ color: "#0f172a" }}>
+                                    {fmtNum(secMarks)}
+                                  </b>{" "}
+                                  {secMarks === 1 ? "Mark" : "Marks"}
+                                </td>
+                                <td
+                                  style={{
+                                    padding: "11px 18px 11px 12px",
+                                    textAlign: "right",
+                                    verticalAlign: "middle",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "flex-end",
+                                      gap: 8,
+                                    }}
+                                  >
+                                    <div
+                                      style={{
+                                        width: 56,
+                                        height: 5,
+                                        background: "#f1f5f9",
+                                        borderRadius: 999,
+                                        overflow: "hidden",
+                                      }}
+                                    >
+                                      <div
+                                        style={{
+                                          width: `${Math.min(100, weight)}%`,
+                                          height: "100%",
+                                          background: "#2563eb",
+                                          borderRadius: 999,
+                                        }}
+                                      />
+                                    </div>
+                                    <span
+                                      style={{
+                                        fontSize: 12,
+                                        fontWeight: 600,
+                                        color: "#334155",
+                                        minWidth: 32,
+                                        textAlign: "right",
+                                      }}
+                                    >
+                                      {weight}%
+                                    </span>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                </>
+              );
+            })()}
 
             {/* Instructions */}
             <div

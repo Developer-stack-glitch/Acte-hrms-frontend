@@ -133,14 +133,17 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, isMobileOpen, set
     ];
 
     const permissions = userInfo.permissions || [];
+    const empId = String(userInfo.emp_id || '').trim().toUpperCase();
+    const hasAssessmentsAccess = userRole === 'superadmin' || empId === 'ACTE181105002';
 
     const menuSections = sidebarItems.map(section => ({
         ...section,
         items: section.items.filter(item => {
+            if (item.id === 'assessments') return hasAssessmentsAccess;
             if (userRole === 'superadmin' || userRole === 'hr executive') return true;
             if (item.show === false) return false;
             if (item.show === true) return true;
-            if (item.id === 'regularisations' || item.id === 'settings' || item.id === 'assessments') return true;
+            if (item.id === 'regularisations' || item.id === 'settings') return true;
             return permissions.includes(item.id);
         })
     })).filter(section => section.items.length > 0);

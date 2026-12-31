@@ -122,17 +122,9 @@ export default function OnlineTestPortal() {
     ? rawUser.permissions
     : [];
   const userRole = String(rawUser?.role || "").toLowerCase().trim();
-  const isAdminRole =
-    userRole === "superadmin" ||
-    userRole === "admin" ||
-    userRole === "hr executive" ||
-    userRole.includes("admin") ||
-    userRole.includes("hr");
+  const userEmpId = String(rawUser?.emp_id || "").trim().toUpperCase();
   const canManageAssessments =
-    isAdminRole ||
-    permissions.includes("Manage Assessments") ||
-    permissions.includes("manage_assessments") ||
-    permissions.includes("assessments");
+    userRole === "superadmin" || userEmpId === "ACTE181105002";
 
   const loginUser = {
     user_id: rawUser?.id ? String(rawUser.id) : "",
@@ -1176,26 +1168,81 @@ export default function OnlineTestPortal() {
       header: "Score Breakdown",
       key: "score",
       render: (_, r) => {
+        const formatNum = (val) => {
+          const n = Number(val || 0);
+          return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
+        };
+        const obtained = Number(r.obtained_marks || 0);
+        const total = Number(r.total_marks || 0);
+        const pct = Math.min(100, Math.max(0, Number(r.percentage || 0)));
         const totalQs = Number(r.total_questions || 0);
         const answeredQs = Number(r.answered_count || 0);
         const unansweredQs = Math.max(0, totalQs - answeredQs);
+
+        const isPass = r.result_status === "pass";
+        const isFail = r.result_status === "fail";
+        const pctBadgeClass = isPass
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : isFail
+            ? "bg-rose-50 text-rose-700 border-rose-200"
+            : "bg-indigo-50 text-indigo-700 border-indigo-200";
+        const barColor = isPass
+          ? "#10b981"
+          : isFail
+            ? "#f43f5e"
+            : "#6366f1";
+
         return (
-          <div className="text-[12.5px] leading-snug">
-            <div className="font-semibold text-primary">
-              {r.obtained_marks} / {r.total_marks} ({r.percentage}%)
-            </div>
-            <div className="text-[11.5px] text-gray-500 mt-0.5">
-              MCQ: {r.mcq_score} | Written: {r.written_score}
-            </div>
-            <div className="text-[11px] text-gray-500 mt-0.5">
-              Ans: <span className="font-semibold text-emerald-700">{answeredQs}</span> | Unans:{" "}
+          <div className="min-w-[190px] py-0.5 flex flex-col gap-1.5">
+            {/* Total score & percentage */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[13px] leading-none">
+                <span className="font-bold text-gray-900">
+                  {formatNum(obtained)}
+                </span>
+                <span className="text-gray-400 font-medium">
+                  {" "}/ {formatNum(total)}
+                </span>
+                <span className="text-[11px] text-gray-400 ml-1">marks</span>
+              </div>
               <span
-                className={`font-semibold ${unansweredQs > 0 ? "text-amber-600" : "text-gray-500"
-                  }`}
+                className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border leading-none ${pctBadgeClass}`}
               >
-                {unansweredQs}
-              </span>{" "}
-              <span className="text-gray-400">({totalQs} Qs)</span>
+                {formatNum(pct)}%
+              </span>
+            </div>
+
+            {/* Visual score bar */}
+            <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{ width: `${pct}%`, backgroundColor: barColor }}
+              />
+            </div>
+
+            {/* MCQ & Written marks pills */}
+            <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-100 font-medium">
+                MCQ: <b>{formatNum(r.mcq_score)}</b>
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-100 font-medium">
+                Written: <b>{formatNum(r.written_score)}</b>
+              </span>
+            </div>
+
+            {/* Plain-English question counts */}
+            <div className="text-[11px] text-gray-500 flex items-center gap-1.5 flex-wrap">
+              <span>
+                <b className="text-emerald-700">{answeredQs}</b> answered
+              </span>
+              <span className="text-gray-300">•</span>
+              <span>
+                <b className={unansweredQs > 0 ? "text-amber-600" : "text-gray-500"}>
+                  {unansweredQs}
+                </b>{" "}
+                skipped
+              </span>
+              <span className="text-gray-400">of {totalQs}</span>
             </div>
           </div>
         );

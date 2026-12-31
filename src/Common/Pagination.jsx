@@ -58,6 +58,8 @@ const Pagination = ({
                                 label: `${opt} / page`
                             }))}
                             searchable={false}
+                            placement="top"
+                            align="right"
                             className="!py-1 !px-3 !text-[12px]"
                         />
                     </div>

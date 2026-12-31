@@ -212,6 +212,8 @@ export default function DataTable({
                                     { value: 100, label: '100 / page' }
                                 ]}
                                 searchable={false}
+                                placement="top"
+                                align="right"
                                 className="!py-1.5 !px-3 !text-[12px]"
                             />
                         </div>
