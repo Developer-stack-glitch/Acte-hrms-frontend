@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { io } from 'socket.io-client';
-import { getMyNotificationsApi, markNotificationReadApi, markAllNotificationsReadApi } from '../Action/api';
+import { getMyNotificationsApi, markNotificationReadApi, markAllNotificationsReadApi, getPendingCelebrationsApi } from '../Action/api';
 import toast from 'react-hot-toast';
 import { fireCelebrationBlast } from './celebrationBlast';
 import { subscribeToForegroundMessages } from './firebase';
@@ -52,6 +52,51 @@ export const NotificationProvider = ({ children }) => {
     const [policyRefreshKey, setPolicyRefreshKey] = useState(0);
 
     const hasConnectedOnceRef = useRef(false);
+    const seenBlastIdsRef = useRef(new Set());
+
+    const showCelebrationBlast = useCallback((payload = {}) => {
+        const blastKey = payload.id ? `id:${payload.id}` : payload.timestamp ? `ts:${payload.timestamp}` : null;
+        if (blastKey) {
+            if (seenBlastIdsRef.current.has(blastKey)) return;
+            seenBlastIdsRef.current.add(blastKey);
+        }
+
+        fireCelebrationBlast(5000);
+
+        const senderName = payload.senderName || payload.sender_name || 'A colleague';
+        toast.custom(
+            (t) => (
+                <div
+                    className={`pointer-events-auto flex items-center gap-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 p-[1.5px] shadow-xl shadow-orange-500/20 transition-all duration-300 ${
+                        t.visible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-2 scale-95'
+                    }`}
+                >
+                    <div className="flex items-center gap-3 rounded-[14.5px] bg-white px-4 py-3 min-w-[280px] max-w-[380px]">
+                        <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 border border-orange-200/70 flex items-center justify-center text-xl shadow-inner">
+                            🎉
+                        </div>
+                        <div className="flex-1 min-w-0">
+                            <div className="text-[13px] font-bold text-gray-900 leading-tight">
+                                Celebration Wishes!
+                            </div>
+                            <div className="text-[12px] text-gray-600 mt-0.5 leading-snug">
+                                <span className="font-semibold text-orange-600">{senderName}</span> is celebrating with you
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => toast.dismiss(t.id)}
+                            className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors text-base leading-none cursor-pointer"
+                            aria-label="Dismiss"
+                        >
+                            ×
+                        </button>
+                    </div>
+                </div>
+            ),
+            { duration: 5000 }
+        );
+    }, []);
 
     const unreadCount = useMemo(
         () => notifications.filter(n => !n.is_read).length,
@@ -237,41 +282,7 @@ export const NotificationProvider = ({ children }) => {
 
         // Targeted celebration confetti pop blast for birthday/occasion person(s)
         const handleCelebrationBlast = (payload = {}) => {
-            fireCelebrationBlast(5000);
-
-            const senderName = payload.senderName || 'A colleague';
-            toast.custom(
-                (t) => (
-                    <div
-                        className={`pointer-events-auto flex items-center gap-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 p-[1.5px] shadow-xl shadow-orange-500/20 transition-all duration-300 ${
-                            t.visible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-2 scale-95'
-                        }`}
-                    >
-                        <div className="flex items-center gap-3 rounded-[14.5px] bg-white px-4 py-3 min-w-[280px] max-w-[380px]">
-                            <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 border border-orange-200/70 flex items-center justify-center text-xl shadow-inner">
-                                🎉
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <div className="text-[13px] font-bold text-gray-900 leading-tight">
-                                    Celebration Wishes!
-                                </div>
-                                <div className="text-[12px] text-gray-600 mt-0.5 leading-snug">
-                                    <span className="font-semibold text-orange-600">{senderName}</span> is celebrating with you
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => toast.dismiss(t.id)}
-                                className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors text-base leading-none cursor-pointer"
-                                aria-label="Dismiss"
-                            >
-                                ×
-                            </button>
-                        </div>
-                    </div>
-                ),
-                { duration: 5000 }
-            );
+            showCelebrationBlast(payload);
         };
 
         newSocket.on('celebration_blast', handleCelebrationBlast);
@@ -291,7 +302,35 @@ export const NotificationProvider = ({ children }) => {
             setIsConnected(false);
             setSocket(null);
         };
-    }, [authUser?.id, authUser?.token, authUser?.role, fetchNotifications, bumpModuleRefresh]);
+    }, [authUser?.id, authUser?.token, authUser?.role, fetchNotifications, bumpModuleRefresh, showCelebrationBlast]);
+
+    // DB-backed celebration blast fallback polling (guarantees delivery even across PM2 workers / proxy setups / offline tabs)
+    useEffect(() => {
+        if (!authUser?.token || !authUser?.id) return;
+        let cancelled = false;
+
+        const checkPendingCelebrations = async () => {
+            try {
+                const res = await getPendingCelebrationsApi();
+                const blasts = res?.data?.blasts || [];
+                if (cancelled || !blasts.length) return;
+                blasts.forEach((b) => showCelebrationBlast(b));
+            } catch {
+                // silently ignore network polling errors
+            }
+        };
+
+        checkPendingCelebrations();
+        const interval = setInterval(checkPendingCelebrations, 5000);
+        const onFocus = () => checkPendingCelebrations();
+        window.addEventListener('focus', onFocus);
+
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+            window.removeEventListener('focus', onFocus);
+        };
+    }, [authUser?.id, authUser?.token, showCelebrationBlast]);
 
     // FCM foreground message listener (single clean subscription)
     useEffect(() => {

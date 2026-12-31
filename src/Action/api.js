@@ -69,6 +69,7 @@ export const createUserApi = (data) => {
 
 export const getMilestonesApi = () => api.get('/users/milestones');
 export const celebrateMilestoneApi = (data) => api.post('/users/celebrate', data);
+export const getPendingCelebrationsApi = () => api.get('/users/celebrations/pending');
 export const getProfileApi = () => api.get('/users/me');
 export const getUserByIdApi = (id) => api.get(`/users/${id}`);
 export const updateUserApi = (id, data) => {
