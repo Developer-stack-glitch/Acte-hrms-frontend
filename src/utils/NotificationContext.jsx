@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { io } from 'socket.io-client';
 import { getMyNotificationsApi, markNotificationReadApi, markAllNotificationsReadApi } from '../Action/api';
 import toast from 'react-hot-toast';
-import confetti from 'canvas-confetti';
+import { fireCelebrationBlast } from './celebrationBlast';
 import { subscribeToForegroundMessages } from './firebase';
 
 const NotificationContext = createContext();
@@ -237,18 +237,7 @@ export const NotificationProvider = ({ children }) => {
 
         // Targeted celebration confetti pop blast for birthday/occasion person(s)
         const handleCelebrationBlast = (payload = {}) => {
-            const duration = 5 * 1000;
-            const animationEnd = Date.now() + duration;
-            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 99999 };
-            const randomInRange = (min, max) => Math.random() * (max - min) + min;
-
-            const interval = setInterval(() => {
-                const timeLeft = animationEnd - Date.now();
-                if (timeLeft <= 0) return clearInterval(interval);
-                const particleCount = 50 * (timeLeft / duration);
-                confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } });
-                confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } });
-            }, 250);
+            fireCelebrationBlast(5000);
 
             const senderName = payload.senderName || 'A colleague';
             toast.custom(

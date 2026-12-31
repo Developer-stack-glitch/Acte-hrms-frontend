@@ -24,7 +24,7 @@ import {
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { motion } from 'framer-motion';
-import confetti from 'canvas-confetti';
+import { fireCelebrationBlast } from '../../utils/celebrationBlast';
 import {
     format,
     eachDayOfInterval,
@@ -35,7 +35,7 @@ import {
     isSameDay,
 } from 'date-fns';
 import NoData from '../../Common/NoData';
-import { getUsersApi, getAttendanceApi, getHolidaysApi, getMilestonesApi, getLeavesApi, getReimbursementsApi } from '../../Action/api';
+import { getUsersApi, getAttendanceApi, getHolidaysApi, getMilestonesApi, celebrateMilestoneApi, getLeavesApi, getReimbursementsApi } from '../../Action/api';
 import toast from 'react-hot-toast';
 import UserFilter from '../User/UserFilter';
 import WebClockWidget from './WebClockWidget';
@@ -416,22 +416,7 @@ export default function Dashboard() {
 
     // Trigger Celebration Confetti (only for the birthday / occasion person)
     const triggerConfetti = () => {
-        const duration = 5 * 1000;
-        const animationEnd = Date.now() + duration;
-        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 99999 };
-
-        function randomInRange(min, max) {
-            return Math.random() * (max - min) + min;
-        }
-
-        const interval = setInterval(function () {
-            const timeLeft = animationEnd - Date.now();
-            if (timeLeft <= 0) return clearInterval(interval);
-
-            const particleCount = 50 * (timeLeft / duration);
-            confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } });
-            confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } });
-        }, 250);
+        fireCelebrationBlast(5000);
     };
 
     const todayCelebrations = useMemo(() => {
@@ -450,7 +435,7 @@ export default function Dashboard() {
     }, [todayCelebrations, userId]);
 
     // When clicking "Celebrate Together", send the pop blast ONLY to the birthday/occasion person(s)
-    const handleCelebrateTogether = () => {
+    const handleCelebrateTogether = async () => {
         const recipientIds = [...new Set(
             todayCelebrations
                 .map(e => e.id || e._id)
@@ -462,13 +447,18 @@ export default function Dashboard() {
         const senderName = userInfo.employee_name || userInfo.name || 'A colleague';
         const recipientNames = [...new Set(todayCelebrations.map(e => e.employee_name).filter(Boolean))].join(', ');
 
-        if (socket && socket.connected) {
-            socket.emit('celebrate_event', { recipientIds, senderName });
+        try {
+            await celebrateMilestoneApi({ recipientIds, senderName });
             toast.success(`Sent celebration wishes to ${recipientNames}! 🎉`);
-        } else if (recipientIds.includes(String(userId))) {
-            triggerConfetti();
-        } else {
-            toast.success(`Sent celebration wishes to ${recipientNames}! 🎉`);
+        } catch (err) {
+            if (socket && socket.connected) {
+                socket.emit('celebrate_event', { recipientIds, senderName });
+                toast.success(`Sent celebration wishes to ${recipientNames}! 🎉`);
+            } else if (recipientIds.includes(String(userId))) {
+                triggerConfetti();
+            } else {
+                toast.error('Unable to send celebration wishes right now');
+            }
         }
     };
 
