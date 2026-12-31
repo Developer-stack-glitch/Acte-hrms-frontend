@@ -7,10 +7,12 @@ import {
   FiUser,
   FiAlertTriangle,
   FiSave,
+  FiZap,
 } from "react-icons/fi";
 import {
   getTestAttemptDetails,
   evaluateTestAttempt,
+  autoEvaluateTestAttempt,
 } from "../ApiService/action";
 import { CommonMessage } from "../Common/CommonMessage";
 import CommonInputField from "../Common/CommonInputField";
@@ -27,8 +29,10 @@ export default function AttemptEvaluationDrawer({
 }) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [autoEvaluating, setAutoEvaluating] = useState(false);
   const [data, setData] = useState(null);
   const [writtenScores, setWrittenScores] = useState({});
+  const [autoEvalDetails, setAutoEvalDetails] = useState({});
   const [overallRemarks, setOverallRemarks] = useState("");
 
   useEffect(() => {
@@ -39,6 +43,7 @@ export default function AttemptEvaluationDrawer({
 
   const loadAttemptDetails = async () => {
     setLoading(true);
+    setAutoEvalDetails({});
     try {
       const res = await getTestAttemptDetails(attemptId);
       const payload = res?.data?.data;
@@ -64,6 +69,51 @@ export default function AttemptEvaluationDrawer({
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAutoEvaluate = async () => {
+    if (!data?.attempt) return;
+    setAutoEvaluating(true);
+    try {
+      const res = await autoEvaluateTestAttempt(attemptId, { save: false });
+      const result = res?.data?.data;
+      const evals = result?.evaluations || [];
+
+      const nextScores = { ...writtenScores };
+      const nextDetails = {};
+
+      evals.forEach((item) => {
+        nextDetails[item.question_id] = item;
+        if (item.auto_evaluated) {
+          nextScores[item.question_id] = {
+            marks_awarded: String(Number(item.marks_awarded || 0)),
+            evaluator_comment: item.evaluator_comment || "",
+          };
+        }
+      });
+
+      setWrittenScores(nextScores);
+      setAutoEvalDetails(nextDetails);
+
+      if (result?.auto_evaluated_count > 0) {
+        CommonMessage(
+          "success",
+          `Auto-evaluated ${result.auto_evaluated_count} of ${result.total_written} written answer(s). Review marks and click 'Save Evaluation'.`,
+        );
+      } else {
+        CommonMessage(
+          "warning",
+          "No matching answer key found for these written questions.",
+        );
+      }
+    } catch (err) {
+      CommonMessage(
+        "error",
+        err?.response?.data?.message || "Failed to auto-evaluate answers",
+      );
+    } finally {
+      setAutoEvaluating(false);
     }
   };
 
@@ -161,15 +211,24 @@ export default function AttemptEvaluationDrawer({
       extra={
         !readOnly &&
         hasWritten && (
-          <Button
-            type="primary"
-            icon={<FiSave />}
-            loading={saving}
-            onClick={handleSaveEvaluation}
-            className="ot-btn-primary"
-          >
-            Save Evaluation
-          </Button>
+          <Space>
+            <Button
+              icon={<FiZap />}
+              loading={autoEvaluating}
+              onClick={handleAutoEvaluate}
+            >
+              Auto Evaluate
+            </Button>
+            <Button
+              type="primary"
+              icon={<FiSave />}
+              loading={saving}
+              onClick={handleSaveEvaluation}
+              className="ot-btn-primary"
+            >
+              Save Evaluation
+            </Button>
+          </Space>
         )
       }
     >
@@ -503,18 +562,111 @@ export default function AttemptEvaluationDrawer({
                           "No answer written by participant."}
                       </div>
 
-                      {q.answer_guideline && !readOnly && (
+                      {(q.answer_guideline ||
+                        autoEvalDetails[q.id]?.reference_answer) &&
+                        !readOnly && (
+                          <div
+                            style={{
+                              background: "#f5f3ff",
+                              border: "1px dashed #c4b5fd",
+                              borderRadius: 8,
+                              padding: "8px 12px",
+                              fontSize: 12,
+                              color: "#5b21b6",
+                            }}
+                          >
+                            <b>Expected Answer Key:</b>{" "}
+                            {q.answer_guideline ||
+                              autoEvalDetails[q.id]?.reference_answer}
+                          </div>
+                        )}
+
+                      {autoEvalDetails[q.id]?.auto_evaluated && !readOnly && (
                         <div
                           style={{
-                            background: "#f5f3ff",
-                            border: "1px dashed #c4b5fd",
+                            background: "#f8fafc",
+                            border: "1px solid #cbd5e1",
                             borderRadius: 8,
-                            padding: "8px 12px",
+                            padding: "10px 12px",
                             fontSize: 12,
-                            color: "#5b21b6",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 6,
                           }}
                         >
-                          <b>Expected Answer Key:</b> {q.answer_guideline}
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            <b style={{ color: "#0f172a" }}>
+                              Keyword Match:{" "}
+                              {autoEvalDetails[q.id].matched_keywords.length}/
+                              {autoEvalDetails[q.id].total_keywords} (
+                              {autoEvalDetails[q.id].match_percentage}%)
+                            </b>
+                            <span className="ot-badge ot-badge-indigo">
+                              Suggested: {autoEvalDetails[q.id].marks_awarded} /{" "}
+                              {autoEvalDetails[q.id].max_marks} marks
+                            </span>
+                          </div>
+                          {autoEvalDetails[q.id].matched_keywords.length >
+                            0 && (
+                            <div
+                              style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: 6,
+                                alignItems: "center",
+                              }}
+                            >
+                              <span
+                                style={{ color: "#15803d", fontWeight: 600 }}
+                              >
+                                Matched:
+                              </span>
+                              {autoEvalDetails[q.id].matched_keywords.map(
+                                (kw, idx) => (
+                                  <span
+                                    key={`m-${idx}`}
+                                    className="ot-badge ot-badge-emerald"
+                                  >
+                                    {kw}
+                                  </span>
+                                ),
+                              )}
+                            </div>
+                          )}
+                          {autoEvalDetails[q.id].missing_keywords.length >
+                            0 && (
+                            <div
+                              style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: 6,
+                                alignItems: "center",
+                              }}
+                            >
+                              <span
+                                style={{ color: "#b91c1c", fontWeight: 600 }}
+                              >
+                                Missing:
+                              </span>
+                              {autoEvalDetails[q.id].missing_keywords.map(
+                                (kw, idx) => (
+                                  <span
+                                    key={`x-${idx}`}
+                                    className="ot-badge ot-badge-rose"
+                                  >
+                                    {kw}
+                                  </span>
+                                ),
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
 

@@ -59,6 +59,9 @@ export const getTestAttemptDetails = (attemptId) =>
 export const exportTestAttemptsQA = (attempt_ids = []) =>
   api.post("/online-test/attempts/export-qa", { attempt_ids });
 
+export const autoEvaluateTestAttempt = (attemptId, payload = {}) =>
+  api.post(`/online-test/attempts/${attemptId}/auto-evaluate`, payload);
+
 export const evaluateTestAttempt = (attemptId, payload) =>
   api.post(`/online-test/attempts/${attemptId}/evaluate`, payload);
 
