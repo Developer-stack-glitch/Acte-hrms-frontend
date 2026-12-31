@@ -239,7 +239,7 @@ export const NotificationProvider = ({ children }) => {
         const handleCelebrationBlast = (payload = {}) => {
             const duration = 5 * 1000;
             const animationEnd = Date.now() + duration;
-            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999 };
+            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 99999 };
             const randomInRange = (min, max) => Math.random() * (max - min) + min;
 
             const interval = setInterval(() => {
@@ -251,10 +251,38 @@ export const NotificationProvider = ({ children }) => {
             }, 250);
 
             const senderName = payload.senderName || 'A colleague';
-            toast.success(`${senderName} is celebrating with you!`, {
-                icon: '🎉',
-                duration: 4500,
-            });
+            toast.custom(
+                (t) => (
+                    <div
+                        className={`pointer-events-auto flex items-center gap-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 p-[1.5px] shadow-xl shadow-orange-500/20 transition-all duration-300 ${
+                            t.visible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-2 scale-95'
+                        }`}
+                    >
+                        <div className="flex items-center gap-3 rounded-[14.5px] bg-white px-4 py-3 min-w-[280px] max-w-[380px]">
+                            <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 border border-orange-200/70 flex items-center justify-center text-xl shadow-inner">
+                                🎉
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <div className="text-[13px] font-bold text-gray-900 leading-tight">
+                                    Celebration Wishes!
+                                </div>
+                                <div className="text-[12px] text-gray-600 mt-0.5 leading-snug">
+                                    <span className="font-semibold text-orange-600">{senderName}</span> is celebrating with you
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => toast.dismiss(t.id)}
+                                className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors text-base leading-none cursor-pointer"
+                                aria-label="Dismiss"
+                            >
+                                ×
+                            </button>
+                        </div>
+                    </div>
+                ),
+                { duration: 5000 }
+            );
         };
 
         newSocket.on('celebration_blast', handleCelebrationBlast);

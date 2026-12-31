@@ -418,7 +418,7 @@ export default function Dashboard() {
     const triggerConfetti = () => {
         const duration = 5 * 1000;
         const animationEnd = Date.now() + duration;
-        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999 };
+        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 99999 };
 
         function randomInRange(min, max) {
             return Math.random() * (max - min) + min;
